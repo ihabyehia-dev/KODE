@@ -15,6 +15,14 @@ KODE brings a Python CLI, a web-based project workspace, Docker-backed test exec
 > [!IMPORTANT]
 > **Release status: [KODE v1.0.0 is published](https://github.com/ihabyehia-dev/KODE/releases/tag/v1.0.0).** The release workflow and packaged distribution checks passed. KODE remains a single-user, local-only application. **Never expose its unauthenticated web API to a network or public tunnel.**
 
+## KODE in action
+
+Two views of the local KODE workspace, captured from the running application.
+
+| AI-assisted coding | Project testing |
+| --- | --- |
+| ![KODE AI Chat with a locally detected Ollama coding model](docs/images/kode-ai-chat.webp) | ![KODE Testing with an imported project and detected pytest framework](docs/images/kode-testing.webp) |
+
 ## Why KODE?
 
 Moving between a terminal, test reports, source files, and an AI chat makes debugging harder than it needs to be. KODE puts those steps in one local workspace:
