@@ -1,4 +1,3 @@
-
 """Deterministic tests for the KODE AI task queue."""
 
 from __future__ import annotations
@@ -246,8 +245,7 @@ def test_concurrent_submissions_have_unique_ids() -> None:
     queue = KodeQueue(lambda prompt, cancel: "done", capacity=100)
     try:
         threads = [
-            threading.Thread(target=submit_many, args=(queue,))
-            for _ in range(5)
+            threading.Thread(target=submit_many, args=(queue,)) for _ in range(5)
         ]
 
         for thread in threads:
@@ -312,11 +310,13 @@ def test_history_retains_only_newest_completed_tasks() -> None:
 def test_history_retention_preserves_outstanding_tasks() -> None:
     started = threading.Event()
     release = threading.Event()
+
     def runner(prompt: str, cancel: threading.Event) -> str:
         if prompt == "blocked":
             started.set()
             assert release.wait(3)
         return prompt
+
     queue = KodeQueue(runner, history_limit=0)
     try:
         active = queue.submit("blocked")

@@ -1,4 +1,3 @@
-
 """HTTP API for KODE's bounded local AI task queue.
 
 The queue runner is injected by the application. Until an actual runner is

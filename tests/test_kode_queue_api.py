@@ -1,4 +1,3 @@
-
 """HTTP contract tests for the KODE task queue API."""
 
 from __future__ import annotations
@@ -33,10 +32,13 @@ def test_unconfigured_queue_is_explicit(client: TestClient) -> None:
     }
 
     assert client.get("/api/queue/tasks").status_code == 503
-    assert client.post(
-        "/api/queue/tasks",
-        json={"prompt": "Analyze this project"},
-    ).status_code == 503
+    assert (
+        client.post(
+            "/api/queue/tasks",
+            json={"prompt": "Analyze this project"},
+        ).status_code
+        == 503
+    )
 
 
 def test_submit_and_retrieve_completed_task(client: TestClient) -> None:
@@ -82,10 +84,7 @@ def test_validation_and_unknown_task(client: TestClient) -> None:
         assert response.status_code == 422
 
     assert client.get("/api/queue/tasks/missing").status_code == 404
-    assert (
-        client.post("/api/queue/tasks/missing/cancel").status_code
-        == 404
-    )
+    assert client.post("/api/queue/tasks/missing/cancel").status_code == 404
 
 
 def test_cancel_queued_task(client: TestClient) -> None:
@@ -113,18 +112,11 @@ def test_cancel_queued_task(client: TestClient) -> None:
             json={"prompt": "second"},
         ).json()
 
-        response = client.post(
-            f"/api/queue/tasks/{second['id']}/cancel"
-        )
+        response = client.post(f"/api/queue/tasks/{second['id']}/cancel")
         assert response.status_code == 200
         assert response.json()["status"] == "cancelled"
 
-        assert (
-            client.post(
-                f"/api/queue/tasks/{second['id']}/cancel"
-            ).status_code
-            == 409
-        )
+        assert client.post(f"/api/queue/tasks/{second['id']}/cancel").status_code == 409
 
         release.set()
 
@@ -157,9 +149,7 @@ def test_running_task_cancellation(client: TestClient) -> None:
     ).json()
     assert started.wait(3)
 
-    response = client.post(
-        f"/api/queue/tasks/{task['id']}/cancel"
-    )
+    response = client.post(f"/api/queue/tasks/{task['id']}/cancel")
     assert response.status_code == 200
 
     deadline = time.monotonic() + 3
@@ -185,7 +175,10 @@ def test_shutdown_disables_submissions(client: TestClient) -> None:
     queue_api.shutdown_queue()
 
     assert client.get("/api/queue/status").json()["available"] is False
-    assert client.post(
-        "/api/queue/tasks",
-        json={"prompt": "new task"},
-    ).status_code == 503
+    assert (
+        client.post(
+            "/api/queue/tasks",
+            json={"prompt": "new task"},
+        ).status_code
+        == 503
+    )

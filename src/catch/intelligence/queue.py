@@ -1,4 +1,3 @@
-
 """Bounded, sequential, in-memory queue for local AI tasks.
 
 Tasks execute through an injected callable. This module does not execute shell
@@ -53,11 +52,7 @@ class KodeQueue:
         if not callable(runner):
             raise TypeError("runner must be callable")
 
-        if (
-            not isinstance(capacity, int)
-            or isinstance(capacity, bool)
-            or capacity < 1
-        ):
+        if not isinstance(capacity, int) or isinstance(capacity, bool) or capacity < 1:
             raise ValueError("capacity must be a positive integer")
 
         if (
@@ -100,17 +95,14 @@ class KodeQueue:
             raise ValueError("prompt must be a non-empty string")
 
         if len(prompt) > MAX_PROMPT_CHARS:
-            raise ValueError(
-                f"prompt exceeds {MAX_PROMPT_CHARS:,} characters"
-            )
+            raise ValueError(f"prompt exceeds {MAX_PROMPT_CHARS:,} characters")
 
         with self._condition:
             if self._closed:
                 raise TaskConflictError("queue is closed")
 
             outstanding = sum(
-                task["status"] not in TERMINAL_STATES
-                for task in self._tasks.values()
+                task["status"] not in TERMINAL_STATES for task in self._tasks.values()
             )
 
             if outstanding >= self._capacity:
@@ -151,8 +143,7 @@ class KodeQueue:
         """Return retained tasks, newest submissions first."""
         with self._lock:
             return [
-                copy.deepcopy(task)
-                for task in reversed(list(self._tasks.values()))
+                copy.deepcopy(task) for task in reversed(list(self._tasks.values()))
             ]
 
     def cancel(self, task_id: str) -> dict[str, Any]:
@@ -198,9 +189,7 @@ class KodeQueue:
 
             try:
                 self._condition.wait_for(
-                    lambda: (
-                        self._tasks[task_id]["status"] in TERMINAL_STATES
-                    ),
+                    lambda: self._tasks[task_id]["status"] in TERMINAL_STATES,
                     timeout=timeout,
                 )
 
@@ -265,9 +254,7 @@ class KodeQueue:
         """Process tasks sequentially on the dedicated worker thread."""
         while True:
             with self._condition:
-                self._condition.wait_for(
-                    lambda: bool(self._pending) or self._closed
-                )
+                self._condition.wait_for(lambda: bool(self._pending) or self._closed)
 
                 if self._closed:
                     return
