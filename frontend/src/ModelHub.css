@@ -240,3 +240,17 @@
 .kode-model-ranked-card.is-selected:hover { background: #2b271c; border-color: #e6bd43; }
 .kode-model-compatibility { display: flex; flex-direction: column; gap: 9px; }
 @media (max-width: 900px) { .kode-model-ranked-grid { grid-template-columns: 1fr; } }
+.kode-model-download-panel { margin-top: 20px; padding: 18px; border: 1px solid #51462b; border-radius: 12px; background: #252219; }
+.kode-model-download-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; color: #f2d477; font-size: 13px; }
+.kode-model-download-heading strong { display: flex; align-items: center; gap: 9px; }
+.kode-model-download-panel p { color: #bbb; font-size: 12px; }
+.kode-model-progress-track { height: 9px; overflow: hidden; border-radius: 20px; background: #45403a; }
+.kode-model-progress-fill { height: 100%; border-radius: inherit; background: #e6bd43; transition: width .2s ease; }
+.kode-model-actions { display: flex; gap: 10px; margin-top: auto; padding-top: 12px; }
+.kode-model-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 15px; border: 1px solid #555; border-radius: 9px; background: #303030; color: #eee; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.kode-model-action-primary { border-color: #e6bd43; background: #e6bd43; color: #171717; }
+.kode-model-action-primary:hover:not(:disabled) { background: #f5d26a; }
+.kode-model-action-danger { border-color: #a64a4a; background: #762929; color: #fff; }
+.kode-model-action-active { border-color: #3e8058; background: #244c35; color: #9de3b4; }
+.kode-model-action:disabled { opacity: .55; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .kode-model-progress-fill { transition: none; } }
