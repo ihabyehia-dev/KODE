@@ -234,3 +234,9 @@
     transition: none;
   }
 }
+.kode-model-ranked-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kode-model-ranked-card { cursor: default; min-height: 275px; }
+.kode-model-ranked-card:hover { background: #202020; border-color: #3b3b3b; }
+.kode-model-ranked-card.is-selected:hover { background: #2b271c; border-color: #e6bd43; }
+.kode-model-compatibility { display: flex; flex-direction: column; gap: 9px; }
+@media (max-width: 900px) { .kode-model-ranked-grid { grid-template-columns: 1fr; } }

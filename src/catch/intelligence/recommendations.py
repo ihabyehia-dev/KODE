@@ -1,5 +1,5 @@
 
-"""Hardware-aware local coding model recommendations for KODE."""
+"""Hardware-aware ranked local coding model recommendations for KODE."""
 
 from __future__ import annotations
 
@@ -17,6 +17,10 @@ class ModelRecommendation:
     estimated_memory_gb: float
     fits_gpu: bool | None
     warning: str | None
+    rank: int
+    installed: bool
+    fits_ram: bool | None
+    reason: str
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -26,119 +30,129 @@ class ModelRecommendation:
 class _Model:
     name: str
     estimated_memory_gb: float
+    coding_score: int
+    description: str
 
 
-# Approximate planning estimates, not measured runtime VRAM.
-_FAST = (
-    _Model("qwen2.5-coder:1.5b", 2.5),
-    _Model("qwen2.5-coder:3b", 4.0),
-)
-
-_BALANCED = (
-    _Model("qwen2.5-coder:7b", 6.0),
-    _Model("qwen2.5-coder:14b", 11.0),
-)
-
-_POWERFUL = (
-    _Model("qwen2.5-coder:14b", 11.0),
-    _Model("gpt-oss:20b", 16.0),
-    _Model("qwen3-coder:30b", 22.0),
+# Approximate memory estimates for planning, not measured runtime usage.
+# Coding scores are heuristic priorities, not benchmark results.
+_MODELS = (
+    _Model("qwen2.5-coder:1.5b", 2.5, 40, "Lightweight coding assistance"),
+    _Model("qwen2.5-coder:3b", 4.0, 55, "Fast coding assistance"),
+    _Model("qwen2.5-coder:7b", 6.0, 80, "Strong everyday coding assistance"),
+    _Model("qwen2.5-coder:14b", 11.0, 87, "Larger coding-focused model"),
+    _Model("gpt-oss:20b", 16.0, 90, "Advanced reasoning and coding assistance"),
+    _Model("qwen3-coder:30b", 22.0, 94, "Advanced coding and agentic tasks"),
 )
 
 
-def _select(
-    candidates: tuple[_Model, ...],
+def _score(
+    model: _Model,
     gpu_memory: float | None,
-    system_memory: float | None,
-) -> _Model:
+    ram_memory: float | None,
+    installed: bool,
+) -> float:
+    """Estimate practical suitability, not benchmark performance."""
+    score = float(model.coding_score)
+
     if gpu_memory is not None:
-        gpu_budget = max(0.0, gpu_memory - 1.0)
-        fitting = [
-            model
-            for model in candidates
-            if model.estimated_memory_gb <= gpu_budget
-        ]
-        if fitting:
-            return fitting[-1]
+        if model.estimated_memory_gb <= max(0.0, gpu_memory - 1.0):
+            score += 25
+        else:
+            score -= 18
 
-    if system_memory is not None:
-        ram_budget = max(0.0, system_memory - 2.0)
-        fitting = [
-            model
-            for model in candidates
-            if model.estimated_memory_gb <= ram_budget
-        ]
-        if fitting:
-            return fitting[-1]
+    if ram_memory is not None:
+        if model.estimated_memory_gb <= max(0.0, ram_memory - 2.0):
+            score += 8
+        else:
+            score -= 100
 
-    return candidates[0]
+    if installed:
+        score += 12
+
+    return score
 
 
 def recommend_models(
     hardware: HardwareInfo,
     installed_models: list[str] | None = None,
 ) -> list[ModelRecommendation]:
-    """Recommend hardware-aware tiers without downloading models."""
+    """Rank supported coding models without downloading or running them."""
     gpu_memory = max(
         (gpu.memory_gb for gpu in hardware.gpus if gpu.memory_gb is not None),
         default=None,
     )
+    ram_memory = hardware.ram_gb
     installed = set(installed_models or [])
 
-    tiers = (
-        ("Fast", _FAST, "Responsive lightweight coding assistance"),
-        ("Balanced", _BALANCED, "Everyday coding with practical performance"),
-        ("Powerful", _POWERFUL, "Advanced coding and demanding tasks"),
+    ranked = sorted(
+        _MODELS,
+        key=lambda model: (
+            -_score(
+                model,
+                gpu_memory,
+                ram_memory,
+                model.name in installed,
+            ),
+            model.name,
+        ),
     )
 
     recommendations: list[ModelRecommendation] = []
 
-    for tier, candidates, description in tiers:
-        model = _select(candidates, gpu_memory, hardware.ram_gb)
-
-        if tier == "Powerful" and "gpt-oss:20b" in installed:
-            installed_candidate = next(
-                (item for item in candidates if item.name == "gpt-oss:20b"),
-                None,
-            )
-            if (
-                installed_candidate is not None
-                and (
-                    hardware.ram_gb is None
-                    or hardware.ram_gb >= installed_candidate.estimated_memory_gb + 2.0
-                )
-            ):
-                model = installed_candidate
-
+    for rank, model in enumerate(ranked, start=1):
         fits_gpu = (
-            model.estimated_memory_gb <= gpu_memory - 1.0
+            model.estimated_memory_gb <= max(0.0, gpu_memory - 1.0)
             if gpu_memory is not None
             else None
         )
+        fits_ram = (
+            model.estimated_memory_gb <= max(0.0, ram_memory - 2.0)
+            if ram_memory is not None
+            else None
+        )
 
-        warning = None
-
-        if (
-            hardware.ram_gb is not None
-            and model.estimated_memory_gb > hardware.ram_gb - 2.0
-        ):
+        if fits_ram is False:
             warning = (
-                "Estimated memory requirements may exceed available system "
-                "memory. This model is not recommended for this device."
+                "Estimated memory requirement exceeds the system RAM budget. "
+                "This model may not run reliably."
             )
+            reason = "System RAM may be insufficient"
         elif fits_gpu is False:
             warning = (
-                "This model may require CPU offloading, reducing performance."
+                "System RAM may be sufficient, but this model may require "
+                "CPU offloading because it exceeds available GPU memory."
             )
+            reason = "Compatible with system RAM; partial GPU offloading likely"
+        elif fits_gpu is True:
+            warning = None
+            reason = "Estimated to fit GPU memory for better acceleration"
+        else:
+            warning = None
+            reason = "GPU memory unknown; performance cannot be estimated"
+
+        if model.name in installed:
+            reason = f"Already installed. {reason}"
+
+        if model.estimated_memory_gb <= 4:
+            tier = "Fast"
+        elif model.estimated_memory_gb <= 11:
+            tier = "Balanced"
+        else:
+            tier = "Powerful"
 
         recommendations.append(
             ModelRecommendation(
                 tier=tier,
                 model=model.name,
-                description=description,
+                description=model.description,
                 estimated_memory_gb=model.estimated_memory_gb,
                 fits_gpu=fits_gpu,
                 warning=warning,
+                rank=rank,
+                installed=model.name in installed,
+                fits_ram=fits_ram,
+                reason=reason,
             )
         )
 

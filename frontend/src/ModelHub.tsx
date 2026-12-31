@@ -1,5 +1,13 @@
+
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, Cpu, LoaderCircle, ScanSearch } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  Info,
+  LoaderCircle,
+  ScanSearch,
+} from 'lucide-react'
 import './ModelHub.css'
 
 type GPU = {
@@ -20,7 +28,11 @@ type Recommendation = {
   description: string
   estimated_memory_gb: number
   fits_gpu: boolean | null
+  fits_ram: boolean | null
   warning: string | null
+  rank: number
+  installed: boolean
+  reason: string
 }
 
 type ModelHubResponse = {
@@ -33,7 +45,6 @@ export default function ModelHub() {
   const [result, setResult] = useState<ModelHubResponse | null>(null)
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState('')
-  const [selectedTier, setSelectedTier] = useState('Balanced')
 
   const scanHardware = async () => {
     if (scanning) return
@@ -74,8 +85,13 @@ export default function ModelHub() {
       <div className="kode-model-hub-header">
         <div>
           <span className="kode-model-hub-eyebrow">LOCAL AI SETUP</span>
-          <h2 id="kode-model-hub-heading"><Cpu size={21} /> Model Hub</h2>
-          <p>Find coding models suited to your computer. Hardware details stay local.</p>
+          <h2 id="kode-model-hub-heading">
+            <Cpu size={21} /> Model Hub
+          </h2>
+          <p>
+            Discover coding models ranked for your computer.
+            Hardware information stays local.
+          </p>
         </div>
 
         <button
@@ -84,58 +100,143 @@ export default function ModelHub() {
           disabled={scanning}
           onClick={() => void scanHardware()}
         >
-          {scanning ? <LoaderCircle size={17} className="spin" /> : <ScanSearch size={17} />}
+          {scanning
+            ? <LoaderCircle size={17} className="spin" />
+            : <ScanSearch size={17} />}
           {scanning ? 'Scanning...' : result ? 'Scan Again' : 'Scan My Hardware'}
         </button>
       </div>
 
-      {error && <p className="kode-model-error" role="alert">{error}</p>}
+      {error && (
+        <p className="kode-model-error" role="alert">{error}</p>
+      )}
 
       {!result && !scanning && (
         <p className="kode-model-empty">
-          No hardware scan has been performed. Click the button above to get started.
+          No hardware scan has been performed.
+          Click the button above to receive personalized recommendations.
         </p>
       )}
 
       {result && (
         <>
           <div className="kode-hardware-summary">
-            <div><span>Operating system</span><strong>{result.hardware.operating_system}</strong></div>
-            <div><span>CPU threads</span><strong>{result.hardware.cpu_threads ?? 'Unknown'}</strong></div>
-            <div><span>System RAM</span><strong>{result.hardware.ram_gb === null ? 'Unknown' : `${result.hardware.ram_gb} GB`}</strong></div>
+            <div>
+              <span>Operating system</span>
+              <strong>{result.hardware.operating_system}</strong>
+            </div>
+            <div>
+              <span>CPU threads</span>
+              <strong>{result.hardware.cpu_threads ?? 'Unknown'}</strong>
+            </div>
+            <div>
+              <span>System RAM</span>
+              <strong>
+                {result.hardware.ram_gb === null
+                  ? 'Unknown'
+                  : `${result.hardware.ram_gb} GB`}
+              </strong>
+            </div>
             <div>
               <span>Graphics hardware</span>
               <strong>
                 {result.hardware.gpus.length
-                  ? result.hardware.gpus.map(gpu => `${gpu.name}${gpu.memory_gb === null ? '' : ` (${gpu.memory_gb} GB)`}`).join(', ')
+                  ? result.hardware.gpus
+                      .map(gpu =>
+                        `${gpu.name}${
+                          gpu.memory_gb === null
+                            ? ''
+                            : ` (${gpu.memory_gb} GB VRAM)`
+                        }`,
+                      )
+                      .join(', ')
                   : 'Not detected'}
               </strong>
             </div>
           </div>
 
-          <h3 className="kode-model-section-title">Recommended coding models</h3>
+          <h3 className="kode-model-section-title">
+            Ranked coding models
+          </h3>
+
           <p className="kode-model-subtitle">
-            Select a performance tier. Model installation and activation will be available in a future update.
+            Ranked by estimated coding suitability, GPU performance,
+            available system RAM, and installation status.
+            Higher rank means a better estimated overall fit.
           </p>
 
-          <div className="kode-model-grid">
+          <div className="kode-model-grid kode-model-ranked-grid">
             {result.recommendations.map(item => (
-              <button
-                key={item.tier}
-                type="button"
-                className={`kode-model-card ${selectedTier === item.tier ? 'is-selected' : ''}`}
-                onClick={() => setSelectedTier(item.tier)}
-                aria-pressed={selectedTier === item.tier}
+              <article
+                key={item.model}
+                className={`kode-model-card kode-model-ranked-card ${
+                  item.rank === 1 ? 'is-selected' : ''
+                }`}
               >
                 <div className="kode-model-card-top">
-                  <strong>{item.tier}</strong>
-                  {selectedTier === item.tier && <CheckCircle2 size={19} />}
+                  <strong>
+                    #{item.rank} {item.rank === 1 ? 'Best overall fit' : item.tier}
+                  </strong>
+                  {item.rank === 1 && <CheckCircle2 size={19} />}
                 </div>
 
                 <span className="kode-model-name">{item.model}</span>
-                <span className={result.installed_models?.includes(item.model) ? "kode-model-compatible" : "kode-model-memory"}>{result.installed_models?.includes(item.model) ? "Installed in Ollama" : "Not installed"}</span>
-                <span className="kode-model-description">{item.description}</span>
-                <span className="kode-model-memory">Estimated memory: {item.estimated_memory_gb} GB</span>
+
+                <span className={
+                  item.installed
+                    ? 'kode-model-compatible'
+                    : 'kode-model-memory'
+                }>
+                  {item.installed ? 'Installed in Ollama' : 'Not installed'}
+                </span>
+
+                <span className="kode-model-description">
+                  {item.description}
+                </span>
+
+                <span className="kode-model-memory">
+                  Estimated memory: {item.estimated_memory_gb} GB
+                </span>
+
+                <div className="kode-model-compatibility">
+                  <span className={
+                    item.fits_ram === false
+                      ? 'kode-model-warning'
+                      : 'kode-model-compatible'
+                  }>
+                    {item.fits_ram === false
+                      ? <AlertTriangle size={15} />
+                      : item.fits_ram === true
+                        ? <CheckCircle2 size={15} />
+                        : <Info size={15} />}
+                    {item.fits_ram === true
+                      ? 'Estimated to fit system RAM'
+                      : item.fits_ram === false
+                        ? 'May exceed system RAM budget'
+                        : 'System RAM compatibility unknown'}
+                  </span>
+
+                  <span className={
+                    item.fits_gpu === false
+                      ? 'kode-model-warning'
+                      : 'kode-model-compatible'
+                  }>
+                    {item.fits_gpu === false
+                      ? <AlertTriangle size={15} />
+                      : item.fits_gpu === true
+                        ? <CheckCircle2 size={15} />
+                        : <Info size={15} />}
+                    {item.fits_gpu === true
+                      ? 'Estimated to fit GPU VRAM'
+                      : item.fits_gpu === false
+                        ? 'May require CPU offloading'
+                        : 'GPU compatibility unknown'}
+                  </span>
+                </div>
+
+                <span className="kode-model-description">
+                  {item.reason}
+                </span>
 
                 {item.warning && (
                   <span className="kode-model-warning">
@@ -143,19 +244,15 @@ export default function ModelHub() {
                     {item.warning}
                   </span>
                 )}
-
-                {!item.warning && item.fits_gpu === true && (
-                  <span className="kode-model-compatible">
-                    <CheckCircle2 size={15} /> Estimated to fit GPU memory
-                  </span>
-                )}
-              </button>
+              </article>
             ))}
           </div>
 
           <p className="kode-model-footnote">
-            Memory estimates are approximate. Actual requirements depend on model quantization,
-            context length, and available system resources.
+            Rankings are heuristic estimates, not measured benchmarks.
+            Memory requirements vary with quantization, context length,
+            and runtime configuration. Installation and activation
+            controls will be added in a future update.
           </p>
         </>
       )}
