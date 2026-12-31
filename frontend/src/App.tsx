@@ -7,6 +7,7 @@ import {
   MessageSquare, SquarePen, Search, Settings2, FlaskConical,
 } from 'lucide-react'
 import './App.css'
+import ModelHub from './ModelHub'
 import FrameworkWorkspace from './FrameworkWorkspace'
 import RichMessage from './RichMessage'
 
@@ -1027,7 +1028,7 @@ function App() {
 
         </div>
       </main>}
-      {activeView === 'settings' && <main className="catch-settings-page"><div className="catch-settings-card"><h1>Settings</h1><p>All AI conversations use your local Ollama service. Your test execution remains Docker-isolated.</p><h2>Installed coding model</h2><p>{chatStatus === 'ready' ? aiModel : 'No supported local model detected.'}</p><button type="button" className="btn btn-quiet" onClick={() => void refreshAI()}><RefreshCw size={16}/> Reconnect Ollama</button><h2>Conversation privacy</h2><p>Recent chat entries are kept in memory during this browser session, not stored in the server or synced to another device. Reloading clears this list.</p><button type="button" className="btn btn-quiet" disabled={chatBusy} onClick={() => { setRecentChats([]); setChatMessages([]); setChatContext(null); setChatRetry(null); setChatInput(''); setChatError(''); setPendingFailure('') }}>Clear chat history</button></div></main>}
+      {activeView === 'settings' && <main className="catch-settings-page"><div className="catch-settings-card"><h1>Settings</h1><p>All AI conversations use your local Ollama service. Your test execution remains Docker-isolated.</p><h2>Installed coding model</h2><p>{chatStatus === 'ready' ? aiModel : 'No supported local model detected.'}</p><button type="button" className="btn btn-quiet" onClick={() => void refreshAI()}><RefreshCw size={16}/> Reconnect Ollama</button><ModelHub /><h2>Conversation privacy</h2><p>Recent chat entries are kept in memory during this browser session, not stored in the server or synced to another device. Reloading clears this list.</p><button type="button" className="btn btn-quiet" disabled={chatBusy} onClick={() => { setRecentChats([]); setChatMessages([]); setChatContext(null); setChatRetry(null); setChatInput(''); setChatError(''); setPendingFailure('') }}>Clear chat history</button></div></main>}
       {activeView === 'catch' && <main className="workspace catch-workspace">
         {error && <div className="catch-workspace-alert" role="alert"><AlertCircle size={16}/>{error}</div>}
         {notice && <div className="catch-workspace-notice" role="status"><CheckCircle2 size={16}/>{notice}</div>}
