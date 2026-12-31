@@ -1,45 +1,76 @@
-# CATCH Web V2 — Visible Failure Logs + Explain Error & Suggest Fix
+# KODE
 
-This is a minimal three-file replacement patch based on the CATCH AI GPT-OSS integration shared earlier in this conversation. It does not contain CATCH's entire source code.
+**KODE** is a local-first, open-source code analysis and testing workspace with an optional local Ollama AI assistant. The repository includes a Python CLI, a FastAPI backend, and a React/TypeScript web interface.
 
-## Install on Windows (one PowerShell line)
+> **Release status: pre-1.0 / alpha.** KODE is not yet a general-purpose IDE, autonomous coding agent, or production-hardened multi-user web service. Research Mode, browser end-to-end tests, and production frontend distribution remain planned work. Do not expose its API to a network.
+
+## What works today
+
+- Upload a project ZIP or selected Python files to a local workspace, then inspect static analysis findings.
+- Run supported tests, coverage, and mutation checks via restricted Docker backends when the required images and dependencies are available.
+- Review failures, logs, structured test results, and downloadable reports.
+- Ask the optional Ollama-backed AI assistant about failures and code; chat tasks are queued, pollable, and cancellable. Suggested changes are **not applied automatically**.
+- Inspect and manage uploaded project files (add, rename, or delete); the web UI does **not** yet provide a full text editor or Git-aware patch approval workflow.
+- Use the Python CLI (`kode` or the compatibility alias `catch`) for additional analysis and testing features.
+
+## Requirements
+
+- Python **3.12 or 3.13**, Git, and PowerShell for the provided Windows launcher.
+- Node.js and npm compatible with the checked-in `frontend/package-lock.json` (Node 22 is used in CI).
+- Docker with an appropriate prebuilt execution image to run tests from the web interface. Static analysis does not require Docker.
+- Optional: [Ollama](https://ollama.com/) with a locally installed supported model for AI chat.
+
+## Install from a trusted checkout
+
+From the KODE repository root:
+
+### Windows PowerShell
 
 ```powershell
-cd C:\Users\User\CATCH-FINAL; Expand-Archive -LiteralPath "$env:USERPROFILE\Downloads\CATCH-Web-V2-Failure-Logs-AI-Fix.zip" -DestinationPath . -Force
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[runtime,web,dev]"
+npm.cmd ci --prefix frontend
+.\Start-KODE.ps1
 ```
 
-Run the command **after downloading this ZIP to Downloads**, from PowerShell. Back up your current source if you have made local changes since applying the earlier GPT-OSS integration. Unzip into your project ROOT (not inside `src`, `frontend`, or another directory).
+The launcher starts the backend on `127.0.0.1:8000` and the **Vite development server** on `127.0.0.1:5173`; it may also launch a local Ollama service when installed. The app remains usable for non-AI analysis without Ollama. These are development/local-only commands, not a production deployment or installer.
 
-Restart your CATCH FastAPI backend and Vite frontend after installation. Reload http://127.0.0.1:5173. The local backend should use `.venv\Scripts\python.exe -m uvicorn catch.web.app:app --host 127.0.0.1 --port 8765`. Start Vite from `frontend` with `npm run dev`. Make sure Ollama serves `gpt-oss:20b` at 127.0.0.1:11434.
+### Linux / macOS (development)
 
-## What changes
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[runtime,web,dev]'
+npm ci --prefix frontend
+.venv/bin/python -m uvicorn catch.web.app:app --host 127.0.0.1 --port 8000 &
+npm run dev --prefix frontend -- --host 127.0.0.1
+```
 
-- Failed pytest cases are shown directly, with test name, file, line and assertion / traceback when available.
-- Full captured execution logs appear visibly under the failures, with **Copy Logs**.
-- Every failed pytest case gets **Explain Error & Suggest Fix**. The button sends the selected current project's pytest run ID to the *existing* GPT-OSS chat endpoint.
-- The backend loads matching failure details and limited, read-only Python source excerpts from that same project. It checks the stored source revision to reject stale runs. Chat follow-ups reuse the same context. The user's source files are **never modified**.
-- Non-AI logs and testing stay usable if Ollama is off. Successfully executed jobs still have expandable logs. The existing legacy opt-in structured AI explanation remains available under detailed results.
+If you only need the Python CLI, install the project without the optional web dependencies. For static analysis try `kode analyze --help`; see [development documentation](docs/development.md) for quality gates.
 
-## Files replaced
+## Run checks
 
-- `src/catch/web/app.py`
-- `frontend/src/App.tsx`
-- `frontend/src/App.css`
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m mypy src
+.\.venv\Scripts\python.exe -m pytest -q
+npm.cmd --prefix frontend run build
+```
 
-## Verification performed in this environment
+CI checks the Python matrix on Ubuntu and Windows and independently builds the frontend on Node 22. The existing frontend ESLint baseline still needs cleanup before making lint a blocking CI gate.
 
-- Python syntax compilation: **passed**.
-- Context retrieval: **passed**, checked correct failure, code excerpt, stale revision rejection, wrong failure rejection.
-- Local GPT-OSS API request payload: **passed with mocked Ollama**, not a live model execution.
-- Existing `tests/test_web_v2_management.py`: **36 passed**, 2 warnings.
-- React TSX syntax transpilation: **passed**, 0 syntax errors.
-- Full Vite + TypeScript production build: **not verified**. npm couldn't restore all dependencies in this isolated container. Run `npm run build` locally in `frontend` after installation.
-- End-to-end live-browser and actual Ollama inference: **not performed** in this environment.
+## Safety and privacy
 
-## Troubleshooting
+KODE is designed for **single-user loopback operation**. Its current web API has no authentication or user isolation; it must **never** be bound to `0.0.0.0` or exposed through a public tunnel. The web API rejects untrusted Host headers and cross-origin browser requests, but this is **not** a replacement for authentication. Uploaded project source and results currently reside in the OS temporary directory under `catch-web-v2`; inspect that data before sharing or backing up your system. Some testing actions execute untrusted project code inside Docker; Docker is not a perfect security boundary. AI prompts and selected project evidence are sent to the locally configured Ollama API. Review sensitive source before submitting it.
 
-If the AI button is disabled, check CATCH AI's status in the assistant section. Ollama must be running and contain `gpt-oss:20b`. The logs remain visible regardless of AI status.
+See [security boundaries](docs/security.md), [known limitations](docs/limitations.md), and [production-readiness audit](docs/production-readiness.md).
 
-If the AI reports that the test run is stale, re-run analysis to generate new results. If `http://127.0.0.1:8765/api/ai/status` returns 404, restart your backend from the correct source repository and project virtual environment.
+## Project status and scope
 
-No new package dependencies were introduced.
+The project retains the historical `catch` Python package and CLI alias for compatibility. Its current web UI still includes functionality developed under the CATCH name. These are not separate repositories to modify during installation.
+
+- Current Python package version: **0.1.0 (alpha)**.
+- Research Mode: **not yet implemented**.
+- Public KODE v1.0 release: **not yet approved**.
+
+Please report bugs via [GitHub Issues](https://github.com/ihabyehia-dev/KODE/issues) and follow [CONTRIBUTING.md](CONTRIBUTING.md) when contributing. Licensed under [MIT](LICENSE).
