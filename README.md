@@ -1,80 +1,124 @@
-# KODE
+# Ihab Yehia
 
-**KODE** is a local-first, open-source code analysis and testing workspace with an optional local Ollama AI assistant. The repository includes a Python CLI, a FastAPI backend, and a React/TypeScript web interface.
+**Computer Science student | Open-source contributor | Java backend & applied AI**
 
-> **Release status: pre-1.0 / alpha.** Research Mode and the review-before-apply editor are implemented on the v1.0 release branch but are **not yet approved for public production release**. The project is a single-user local workspace, not a multi-user server. Do not expose its API to a network.
+Second-year Computer Science student at Beirut Arab University, pursuing the Artificial Intelligence track and participating in the ACM AI track. I build backend applications, evidence-oriented AI prototypes, and database-backed software, with an emphasis on reliability, regression testing, and clear technical documentation.
 
-## What works today
+Currently seeking software engineering, backend development, and AI internship opportunities.
 
-- Upload a project ZIP or selected Python files to a local workspace, then inspect static analysis findings.
-- Run supported tests, coverage, and mutation checks via restricted Docker backends when the required images and dependencies are available.
-- Review failures, logs, structured test results, and downloadable reports.
-- Ask the optional Ollama-backed AI assistant about failures and code; chat tasks are queued, pollable, and cancellable. Suggested changes are **not applied automatically**.
-- Edit UTF-8 project snapshot files in **Workspace & Research** with a diff preview and a separate explicit approve-and-apply action. Edits are never written directly to your original Git checkout.
-- Search source locally and request source-grounded Research Mode answers from Ollama. Research Mode does not run shell commands or modify files.
-- Request AI-generated full-file suggestions; review them as drafts before previewing and approving any change.
-- Save browser-local chat history across reloads (clear it in Settings).
-- Use the Python CLI (`kode` or the compatibility alias `catch`) for additional analysis and testing features.
+## Open-source contributions
 
-## Requirements
+**5 merged upstream pull requests across 4 external repositories** as of December 14, 2026. These are contributions accepted into projects outside my own GitHub account.
 
-- Python **3.12 or 3.13**, Git, and PowerShell for the provided Windows launcher.
-- Node.js and npm compatible with the checked-in `frontend/package-lock.json` (Node 22 is used in CI).
-- Docker with an appropriate prebuilt execution image to run tests from the web interface. Static analysis does not require Docker.
-- Optional: [Ollama](https://ollama.com/) with a locally installed supported model for AI chat.
+### Accepted contributions
 
-## Install from a trusted checkout
+#### Kestra — Prometheus plugin
 
-From the KODE repository root:
+[PR #84](https://github.com/kestra-io/plugin-prometheus/pull/84) · [Merge commit](https://github.com/kestra-io/plugin-prometheus/commit/1ac476b8258aa8299ae95c56bd488fc9605b6b81) · Merged December 14, 2026
 
-### Windows PowerShell
+- Implemented a Java `Scrape` task that retrieves metrics directly from Prometheus-compatible exporters, without requiring a Prometheus server or PromQL query.
+- Added text exposition parsing, streaming Ion storage, `STORE`, `FETCH` and `FETCH_ONE` modes, authentication, custom headers, proxy/TLS options, and bounded request and sample limits. No new production dependencies were introduced.
+- Added 23 parser and task tests. Reported validation includes 26 tests passing on each of Kestra 1.3.39 and 2.0.15, 25 documentation rules passing, and a live local exporter test.
+- A [maintainer-posted QA report](https://github.com/kestra-io/plugin-prometheus/pull/84#issuecomment-7589994851) recorded **99/99 scenarios passing** across Kestra 1.3.50, 2.0.15 and 2.1.0 on an earlier reviewed revision of the PR.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[runtime,web,dev]"
-npm.cmd ci --prefix frontend
-.\Start-KODE.ps1
-```
+#### Apache Camel — JCR component
 
-The launcher builds the React frontend on first use, then serves the production build from the same FastAPI origin at **`http://127.0.0.1:8000`**. It may also start optional Ollama. KODE is usable without Ollama for local searching, editing, and analysis. The launcher supports a trusted single-user machine only, not a remote production deployment.
+[PR #31753](https://github.com/apache/camel/pull/31753) · [Merge commit](https://github.com/apache/camel/commit/5a97b47fbc87f6b2d112c8b78ba64566387f5d21) · Merged December 12, 2026
 
-### Linux / macOS (development)
+- Corrected JCR numeric property conversion for `Integer`, `Long`, `Double` and `BigDecimal`.
+- Improved recovery after listener registration failures and session lifecycle management.
+- Added 14 regression tests; the component verification run reported **30 tests passed**, with no failures, errors or skipped tests.
 
-```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -e '.[runtime,web,dev]'
-npm ci --prefix frontend
-npm run build --prefix frontend
-.venv/bin/python -m uvicorn catch.web.app:app --host 127.0.0.1 --port 8000 &
-npm run dev --prefix frontend -- --host 127.0.0.1
-```
+#### Sotto — status-page reliability
 
-If you only need the Python CLI, install the project without the optional web dependencies. For static analysis try `kode analyze --help`; see [development documentation](docs/development.md) for quality gates.
+- [PR #970](https://github.com/getsotto/sotto/pull/970) · [Merge commit](https://github.com/getsotto/sotto/commit/2ea3dd59ffde3938fc528f82a832fbc767e28763) · December 10, 2026 — Fixed Python uptime-history calculations to exclude future-dated samples, with regression coverage for date boundaries and unmeasured history.
+- [PR #963](https://github.com/getsotto/sotto/pull/963) · [Merge commit](https://github.com/getsotto/sotto/commit/73d04e89eff7a6477d4aac6f06b8434e2732f06c) · December 8, 2026 — Added explicit error handling for missing or unreadable incident files, preserving the existing generated page, with command-line regression tests.
 
-## Run checks
+#### Sotto Access — Java/Spring Boot application
 
-```powershell
-.\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe -m ruff format --check .
-.\.venv\Scripts\python.exe -m mypy src
-.\.venv\Scripts\python.exe -m pytest -q
-npm.cmd --prefix frontend run build
-```
+[PR #50](https://github.com/getsotto/sotto-access/pull/50) · [Merge commit](https://github.com/getsotto/sotto-access/commit/24e8832c05171ac3f668a19a43bedea5972ca58c) · Merged December 5, 2026
 
-CI checks the Python matrix on Ubuntu and Windows and independently builds the frontend on Node 22. Full React lint, browser end-to-end checks, and a clean release installation still require validation before v1.0 signoff.
+Implemented copying published environment links with clipboard fallbacks and Java/JavaScript regression tests.
 
-## Safety and privacy
+### Active upstream pull requests
 
-KODE is designed for **single-user loopback operation**. Its current web API has no authentication or user isolation; it must **never** be bound to `0.0.0.0` or exposed through a public tunnel. The web API rejects untrusted Host headers and cross-origin browser requests, but this is **not** a replacement for authentication. Uploaded project snapshots and test results are saved under `~/.kode/data` by default (override with `KODE_DATA_DIR`). Data from previous versions in the OS temporary `catch-web-v2` folder is **not migrated automatically**. Back up your data, stop all old KODE processes, and use `python tools/migrate_kode_workspace.py` to inspect a dry run, then `python tools/migrate_kode_workspace.py --apply` if the destination is empty. The legacy files are never deleted. Browser chat history is stored in your browser's local storage and can be cleared from Settings. Some testing actions execute untrusted project code inside Docker; Docker is not a perfect security boundary. AI prompts and selected project evidence are sent to the locally configured Ollama API. Review sensitive source before submitting it.
+The following are proposed changes, not accepted upstream functionality. Status checked December 14, 2026.
 
-See [security boundaries](docs/security.md), [Workspace editor](docs/workspace-editor.md), [Research Mode](docs/research-mode.md), [known limitations](docs/limitations.md), and [release progress](docs/v1-release-progress.md).
+<details>
+<summary>View 11 open upstream pull requests</summary>
 
-## Project status and scope
+| Pull request | Proposed change |
+| --- | --- |
+| [Google Error Prone #6445](https://github.com/google/error-prone/pull/6445) | Improve redundant-semicolon detection around Lombok-generated members and preserve required semicolons. |
+| [Apache Maven #14231](https://github.com/apache/maven/pull/14231) | Reuse compatible completed prerequisites in lifecycle fork planning; add unit and integration regression coverage. |
+| [Meta Java Business SDK #503](https://github.com/meta/facebook-java-business-sdk/pull/503) | Normalize postal codes by country while preserving existing hashed values. |
+| [OpenMRS Core #6859](https://github.com/openmrs/openmrs-core/pull/6859) | Enforce configured maximum patient-search results and test pagination boundaries. |
+| [OpenMRS REST #783](https://github.com/openmrs/openmrs-module-webservices.rest/pull/783) | Preserve patient-search pagination and living-patient filtering under configured limits. |
+| [OpenMRS Core #6860](https://github.com/openmrs/openmrs-core/pull/6860) | Prevent a null-pointer exception in patient identifier validation. |
+| [OpenMRS Core #6858](https://github.com/openmrs/openmrs-core/pull/6858) | Add a permission-aware patient age-range search API; pagination and deceased-patient age handling remain under review. |
+| [OpenMRS Core #6857](https://github.com/openmrs/openmrs-core/pull/6857) | Replace selected untyped Hibernate HL7 DAO queries with typed query APIs. |
+| [Sotto #1063](https://github.com/getsotto/sotto/pull/1063) | Separate ongoing incidents from resolved history and preserve ordering, with regression tests. |
+| [Sotto #1067](https://github.com/getsotto/sotto/pull/1067) | Add production Caddy smoke tests for HTTPS, security headers and health routing. |
+| [Sotto #1109](https://github.com/getsotto/sotto/pull/1109) | Document blank environment-template generation, missing-name checks and internationalized README updates. |
 
-The project retains the historical `catch` Python package and CLI alias for compatibility. Its current web UI still includes functionality developed under the CATCH name. These are not separate repositories to modify during installation.
+</details>
 
-- Current Python package version: **0.1.0 (alpha)**.
-- Research Mode: **implemented on the v1 release branch, but final validation remains pending**.
-- Public KODE v1.0 release: **not yet approved**.
+## Featured projects
 
-Please report bugs via [GitHub Issues](https://github.com/ihabyehia-dev/KODE/issues) and follow [CONTRIBUTING.md](CONTRIBUTING.md) when contributing. Licensed under [MIT](LICENSE).
+### [MAKAI / MechIQ](https://github.com/ihabyehia-dev/MechIQ)
+
+**Python · AI-assisted workflows · Evidence modeling · Web development**
+
+An interactive automotive research prototype that separates user-reported evidence from unconfirmed diagnostic hypotheses.
+
+- Structured vehicle context, diagnostic trouble-code parsing, adaptive interviews, and session corrections.
+- Deterministic safety screening, evidence provenance, and bounded conversation memory.
+- Local web interface with optional Ollama conversation and Brave Search integration, source-linked responses, and an explicit offline mode.
+- Cross-platform Python CI, Chromium browser acceptance tests, and CodeQL checks passed for the reviewed [PR #34](https://github.com/ihabyehia-dev/MechIQ/pull/34) revision. The PR reports 166 local Python tests passing.
+
+[Python CI](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49291660228) · [Browser CI](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49291660242) · [CodeQL](https://github.com/ihabyehia-dev/MechIQ/actions/runs/49291651388)
+
+Research preview only: live model and search behavior remain unverified; it is not a validated diagnostic or roadworthiness system.
+
+### Additional engineering projects
+
+| Project | Engineering focus |
+| --- | --- |
+| [IRONFIT](https://github.com/ihabyehia-dev/IRONFIT-Gym-Membership-Website) | PHP/MySQL gym membership and class booking demo; transactions and row locking protect class capacity. |
+| [StudyShelf](https://github.com/ihabyehia-dev/StudyShelf-Student-Marketplace_PROJECT) | PHP/MySQL student catalog with prepared queries, search, filtering, favorites, and role-based administration. |
+| [Hospital Emergency Triage System](https://github.com/ihabyehia-dev/Hospital-System-PROJECT.java) | Educational Java simulation using custom FIFO and stable-priority linked queues, with an automated test runner. |
+| [Banking Management System](https://github.com/ihabyehia-dev/Banking-Management-System-project) | Java OOP simulation using integer-cent arithmetic, validated transactions, and local file persistence. |
+
+## Technical skills
+
+| Area | Tools and techniques used in my work |
+| --- | --- |
+| Programming | Java, Python, C, C++, PHP, JavaScript, SQL |
+| Backend & databases | Spring Boot, Hibernate/JPA, REST APIs, MySQL |
+| AI engineering | Structured agent workflows, evidence modeling, optional LLM integration, deterministic validation |
+| Testing & reliability | JUnit, Python unittest, regression and integration testing, browser and smoke testing |
+| Build & development | Git, GitHub, Maven, Gradle, Docker, GitHub Actions, Linux/WSL |
+| Observability & security | Prometheus exposition parsing, HTTPS/TLS, HTTP security headers, input validation |
+| Web | HTML, CSS, JavaScript |
+
+## Education & coursework
+
+**Beirut Arab University** — Computer Science, second year; Artificial Intelligence track. ACM AI track member.
+
+<details>
+<summary>University lab collections</summary>
+
+| Collection | Contents |
+| --- | --- |
+| [Java University Labs](https://github.com/ihabyehia-dev/Java-University-Labs) | 10 labs: arrays, linked lists, recursion, stacks and queues. |
+| [C and C++ University Labs](https://github.com/ihabyehia-dev/Clang-cpplang-University-Labs) | 11 labs with source code, headers and sample datasets. |
+| [Web Programming Labs](https://github.com/ihabyehia-dev/Web-Programming-Labs) | 6 labs covering HTML, CSS and JavaScript. |
+| [SQL University Labs](https://github.com/ihabyehia-dev/SQL-University-Labs) | 2 database and SQL coursework documents. |
+
+</details>
+
+## Contact
+
+Open to software engineering and AI internship opportunities, technical collaboration, and open-source work.
+
+[Email me](mailto:ihabyehia06@gmail.com)
