@@ -1,54 +1,67 @@
-# Contributing to CATCH
+# Contributing to KODE
 
-Thanks for your interest in CATCH. This is an early-alpha Python testing and analysis project; Phases 1–3 are merged, and Phase 4 is in development.
+Thank you for helping improve KODE, a local-first AI-assisted coding, analysis, and testing workspace. The first public release, [v1.0.0](https://github.com/ihabyehia-dev/KODE/releases/tag/v1.0.0), was published December 31, 2026. The legacy internal Python package name `catch` and CLI alias remain intentional compatibility interfaces.
 
 ## Before contributing
 
-- Search existing [issues](https://github.com/ihabyehia-dev/CATCH/issues) and discuss substantial changes before implementing them.
-- Provide a minimal reproduction, expected and observed behavior, revision, Python version, operating system and relevant backend for bug reports.
-- Do not post tokens, credentials, private source or sensitive report content. See [security guidance](docs/security.md).
+- Search existing [KODE issues](https://github.com/ihabyehia-dev/KODE/issues) before filing a duplicate. Discuss substantial behavior changes before implementing them.
+- For bug reports, include a minimal reproduction, expected and observed results, KODE version or commit, operating system, Python version, and the relevant backend (local, Docker, or Ollama) when applicable.
+- Never post credentials, tokens, confidential source code, unredacted prompts, or private reports. Read the [security guidance](docs/security.md) and [known limitations](docs/limitations.md).
+- KODE is a local-only, single-user app. Do not expose its unauthenticated API publicly.
 
 ## Development setup
 
-Use Python 3.12 or newer and a trusted checkout.
+Use a trusted checkout, Git, Python 3.12 or 3.13, and Node.js/npm for the web interface (Node.js 22 is used in CI).
 
-```bash
-git clone https://github.com/ihabyehia-dev/CATCH.git
-cd CATCH
-python -m venv .venv
+### Windows PowerShell
+
+```powershell
+git clone https://github.com/ihabyehia-dev/KODE.git
+cd KODE
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[runtime,web,dev]"
+npm.cmd ci --prefix frontend
+npm.cmd run build --prefix frontend
 ```
 
-Activate the environment, then install the package with development and runtime extras:
+If `py` is unavailable, use a local Python 3.12 or 3.13 interpreter explicitly. For the browser-based workflow, see the [README quick start](README.md#quick-start) and run `Start-KODE.ps1` from a trusted PowerShell session.
+
+### Linux / macOS (development)
 
 ```bash
-python -m pip install -e ".[runtime,dev]"
+git clone https://github.com/ihabyehia-dev/KODE.git
+cd KODE
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[runtime,web,dev]'
+npm ci --prefix frontend
+npm run build --prefix frontend
 ```
 
-On Windows, use `& .\.venv\Scripts\python.exe` in PowerShell if you prefer not to activate the environment. On Linux/macOS, activate with `source .venv/bin/activate`.
+For Docker-backed integration, see [Docker setup](docs/pytest-docker.md) and [Scope](docs/scope.md). Skipped Docker tests do not demonstrate Docker integration success. Ollama is optional for AI features.
 
-For Docker integration, follow the [Docker setup instructions](docs/pytest-docker.md) and [Scope setup](docs/scope.md). A skipped Docker test does not establish Docker integration success.
+## Quality checks
 
-## Development checks
+Run these from the repository root in your development environment:
 
-From the repository root, in the installed environment:
-
-```bash
-python -m ruff check .
-python -m ruff format --check .
-python -m mypy src
-python -m pytest -q
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m mypy src
+.\.venv\Scripts\python.exe -m pytest -q
+npm.cmd --prefix frontend run build
 ```
 
-Include regression tests for behavioral changes. Preserve typed contracts, deterministic analysis, conservative dependency semantics, execution trust boundaries and resource restrictions. Do not weaken these to make tests pass. Review [architecture](docs/architecture.md), [engineering decisions](docs/decisions.md) and [limitations](docs/limitations.md).
+Use `.venv/bin/python` and `npm` on Linux/macOS. Include targeted regression tests for behavior changes. Preserve typed contracts, deterministic outputs, conservative dependency semantics, trust boundaries, and resource restrictions. Do not weaken a security check simply to make tests pass.
+
+For architecture and conventions, see [architecture](docs/architecture.md), [engineering decisions](docs/decisions.md), and [development](docs/development.md).
 
 ## Pull requests
 
-- Branch from the appropriate current base; avoid unrelated changes.
-- Use descriptive commits and a focused PR explaining the motivation, scope and limitations.
-- Update public documentation when behavior changes.
-- Record actual checks run, relevant skips and any failures. Do not claim validation that was not performed.
-- Wait for required CI checks and address review feedback before merging.
+- Create a focused branch from current `main`. Do not push feature changes directly to `main` or rewrite published tags.
+- Explain the motivation, user-visible effect, scope, and remaining limitations.
+- Update public docs when commands, installation requirements, capabilities, or security assumptions change.
+- Report tests you actually ran, failures, and relevant skips. Never describe unexecuted checks as passed.
+- Let GitHub CI complete and respond to review feedback before merging.
+- For documentation-only changes, avoid touching application code and check Markdown links and rendered formatting.
 
-For documentation-only changes, keep application code untouched and verify formatting, examples and links.
-
-The project uses the [MIT license](LICENSE). Submit only material you are authorized to contribute under that license and disclose material generated or adapted from external sources where relevant.
+KODE is distributed under the [MIT License](LICENSE). Contribute only material you are authorized to submit under that license, and disclose relevant external sources where appropriate.

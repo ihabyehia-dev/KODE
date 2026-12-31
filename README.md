@@ -8,12 +8,12 @@
 
 KODE brings a Python CLI, a web-based project workspace, Docker-backed test execution, and an optional Ollama assistant into one workflow. Your projects stay on your machine, and proposed edits require your approval.
 
-[Getting started](#quick-start) · [Features](#what-you-can-do) · [Security](#security-and-privacy) · [Documentation](#documentation)
+[Download v1.0.0](https://github.com/ihabyehia-dev/KODE/releases/tag/v1.0.0) · [Getting started](#quick-start) · [Features](#what-you-can-do) · [Security](#security-and-privacy) · [Documentation](#documentation)
 
 </div>
 
 > [!IMPORTANT]
-> **Release status: v1.0.0 release candidate (not yet published).** KODE is a single-user, local-only application. Independent installations, browser startup, ZIP import, project-aware AI chat, and targeted security tests have passed. Final distribution verification and release approval remain pending. **Never expose its unauthenticated web API to a network or public tunnel.**
+> **Release status: [KODE v1.0.0 is published](https://github.com/ihabyehia-dev/KODE/releases/tag/v1.0.0).** The release workflow and packaged distribution checks passed. KODE remains a single-user, local-only application. **Never expose its unauthenticated web API to a network or public tunnel.**
 
 ## Why KODE?
 
@@ -139,7 +139,7 @@ Run these from the repository root after installing the development dependencies
 npm.cmd --prefix frontend run build
 ```
 
-CI tests supported Python versions on Ubuntu and Windows and builds the frontend with Node.js 22. A fresh Windows installation and frontend build have passed, as have browser startup, ZIP project import, file discovery, and a project-aware Ollama response. These checks do **not** constitute a v1.0 release signoff: complete workflow verification, security review, and final regression checks remain.
+CI tests supported Python versions on Ubuntu and Windows and builds the frontend with Node.js 22. Before publishing v1.0.0, two independent Windows installations passed; browser startup, ZIP project import, file discovery, project-aware Ollama chat, and targeted security regressions were tested. The tagged GitHub release workflow successfully built and verified the distribution. These results are not a comprehensive security audit or proof that every Docker, model-download, or end-to-end workflow has been validated.
 
 ## Security and privacy
 
@@ -175,13 +175,13 @@ The migration tool does not delete the legacy source files. See the [security do
 | [Workspace editor](docs/workspace-editor.md) | Drafts, diffs, and approval flow |
 | [Research Mode](docs/research-mode.md) | Local source search and grounded answers |
 | [Known limitations](docs/limitations.md) | Current constraints and unsupported scenarios |
-| [v1 release progress](docs/v1-release-progress.md) | Outstanding release validation |
+| [v1.0.0 release record](docs/v1-release-progress.md) | Published release, checks performed, and known gaps |
 
 ## Project status
 
-**Current Python package version: `1.0.0` (release candidate).** The historical `catch` Python package and CLI alias remain available for compatibility. The public GitHub release has not yet been published.
+**Current release: [KODE v1.0.0](https://github.com/ihabyehia-dev/KODE/releases/tag/v1.0.0), published December 31, 2026.** Download the release wheel or source archive from GitHub. The wheel is a Python package, **not** a standalone Windows installer. The historical `catch` Python package and CLI alias remain available for compatibility.
 
-The next priority is **final release validation**: verify the built wheel and source distribution, review GitHub CI, and publish the release only after approval. Four low-severity transitive KaTeX advisories are known and have been accepted for this local-only release candidate.
+The next priorities are user feedback, documentation improvements, and targeted post-release fixes. Four known low-severity transitive KaTeX dependency advisories were accepted for v1.0.0 and will be reassessed in a future update. The release does not establish full Docker workflow verification or completion of model downloads. See the [v1.0.0 release record](docs/v1-release-progress.md) for the exact evidence and limitations.
 
 ## Contributing
 
