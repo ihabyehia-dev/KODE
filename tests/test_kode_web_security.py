@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from starlette.routing import Mount
 
 from catch.web.app import app
 
@@ -47,3 +48,17 @@ def test_trusted_frontend_origin_reaches_normal_validation() -> None:
             headers={"Origin": "http://127.0.0.1:5173", "Sec-Fetch-Site": "same-site"},
         )
         assert response.status_code == 422
+
+
+def test_static_ui_does_not_capture_unknown_api_routes() -> None:
+    # This must hold whether frontend/dist is present or not.
+    assert not any(
+        isinstance(route, Mount) and route.path == "/" for route in app.router.routes
+    )
+    with TestClient(app) as client:
+        response = client.delete(
+            "/api/projects/" + "a" * 32 + "/files/../project.json",
+            follow_redirects=False,
+        )
+        assert response.status_code == 404
+        assert client.post("/api/this-route-does-not-exist").status_code == 404

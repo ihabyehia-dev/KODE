@@ -1,3 +1,5 @@
 include LICENSE README.md
 recursive-include tests *.py
 recursive-include docs *.md
+
+recursive-include src/catch/web/ui_dist *

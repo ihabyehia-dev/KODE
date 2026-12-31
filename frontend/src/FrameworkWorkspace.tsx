@@ -92,7 +92,7 @@ export default function FrameworkWorkspace({ active, projects, selectedId, busy,
       const list = Array.isArray(data.frameworks)
         ? data.frameworks.filter(item => item && KNOWN.has(item.framework) && typeof item.language === 'string') : []
       setDetected(list)
-      setFramework(current => list.some(item => item.framework === current) ? current : list.length === 1 ? list[0].framework : '')
+      setFramework(current => { const runnable = list.filter(item => item.runnable && RUNNABLE.has(item.framework)); return list.some(item => item.framework === current) ? current : runnable.length === 1 ? runnable[0].framework : list.length === 1 ? list[0].framework : '' })
     }).catch(cause => {
       if (!controller.signal.aborted && requestEpoch.current === epoch) setError(cause instanceof Error ? cause.message : 'Framework detection failed.')
     }).finally(() => {
@@ -181,10 +181,8 @@ export default function FrameworkWorkspace({ active, projects, selectedId, busy,
 
   return <section className="framework-workspace" aria-labelledby="framework-heading">
     <div className="framework-heading"><div><span className="framework-eyebrow"><FlaskConical size={16}/> KODE TEST ENGINE</span><h1 id="framework-heading">Test your code, any supported language.</h1><p>Select a project, detect its available framework and execute real tests inside KODE's approved environment.</p></div><span className="framework-docker"><ShieldCheck size={16}/> Docker isolated</span></div>
-    <div className="framework-session-actions" aria-label="Testing session controls">
-      <button type="button" className="framework-new-session" disabled={busy && !running} onClick={newTestSession} title="Clear only the active UI session; saved projects and test history are kept"><RefreshCw size={16}/> New Test Session</button>
-      <span>Start fresh without deleting your projects or historical results.</span>
-    </div>
+    <div className="framework-steps" aria-label="Testing workflow"><span>1 · Upload project</span><ArrowRight size={15} aria-hidden="true"/><span>2 · Run tests</span><ArrowRight size={15} aria-hidden="true"/><span>3 · Review results</span></div>
+    <details className="framework-session-options"><summary>Session options <ChevronDown size={15} aria-hidden="true"/></summary><div className="framework-session-actions" aria-label="Testing session controls"><button type="button" className="framework-new-session" disabled={busy && !running} onClick={newTestSession} title="Clear only the active UI session; saved projects and test history are kept"><RefreshCw size={16}/> New Test Session</button><span>Clears the current session view, not saved projects or test history.</span></div></details>
     <div className="framework-grid">
       <div className="framework-panel">
         <div className="framework-section-heading"><span className="framework-section-number">01</span><div><h2>Your project</h2><p>Select an uploaded project or import a ZIP.</p></div></div>
@@ -200,18 +198,21 @@ export default function FrameworkWorkspace({ active, projects, selectedId, busy,
         </div>
         {project && <p className="framework-project-selected"><FileArchive size={15}/> {project.name}</p>}
       </div>
-      <div className="framework-panel">
-        <div className="framework-section-heading"><span className="framework-section-number">02</span><div><h2>Language & framework</h2><p>Read from project metadata. Detection never runs code.</p></div></div>
-        <label className="framework-label" htmlFor="framework-language">Language</label>
-        <select id="framework-language" disabled={!selectedId || loading} value={language} onChange={e => { setLanguage(e.target.value); setFramework('') }}>
-          {LANGUAGES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
-        <label className="framework-label" htmlFor="framework-choice">Testing framework</label>
-        <select id="framework-choice" disabled={!selectedId || loading || !options.length} value={framework} onChange={e => setFramework(e.target.value)}>
-          <option value="">{loading ? 'Detecting frameworks...' : options.length ? 'Select a detected framework' : 'No framework detected'}</option>
-          {options.map(item => <option key={item.framework} value={item.framework}>{labelOf(item.framework)}{!item.runnable ? ' · not enabled' : ''}</option>)}
-        </select>
-        {chosen ? <div className="framework-detection"><CircleDot size={15}/><div><strong>{chosen.evidence}</strong><span>{chosen.runnable ? 'Adapter available — execution still requires a prepared Docker image and dependencies.' : 'Detection only. Execution is not implemented in this release.'}</span></div></div> : selectedId && !loading && <p className="framework-muted">{options.length > 1 ? 'This project declares multiple frameworks. Choose one before running tests.' : 'Select a framework. Java / Rust execution is not enabled in Phase 1.'}</p>}
+      <div className="framework-panel framework-run-setup">
+        <div className="framework-section-heading"><span className="framework-section-number">02</span><div><h2>Ready to run tests</h2><p>KODE detects supported test frameworks from your project.</p></div></div>
+        <p className="framework-run-summary" role="status">{!selectedId ? 'Upload or choose a project first.' : loading ? 'Detecting available tests…' : chosen?.runnable && RUNNABLE.has(chosen.framework) ? `${labelOf(chosen.framework)} detected and ready to run.` : options.length ? 'Choose a runnable framework under Advanced test settings.' : 'No runnable test framework detected in this project.'}</p>
+        <details className="framework-options-details"><summary>Advanced test settings <ChevronDown size={15} aria-hidden="true"/></summary>
+          <label className="framework-label" htmlFor="framework-language">Language</label>
+          <select id="framework-language" disabled={!selectedId || loading} value={language} onChange={e => { setLanguage(e.target.value); setFramework('') }}>
+            {LANGUAGES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <label className="framework-label" htmlFor="framework-choice">Testing framework</label>
+          <select id="framework-choice" disabled={!selectedId || loading || !options.length} value={framework} onChange={e => setFramework(e.target.value)}>
+            <option value="">{loading ? 'Detecting frameworks...' : options.length ? 'Select a detected framework' : 'No framework detected'}</option>
+            {options.map(item => <option key={item.framework} value={item.framework}>{labelOf(item.framework)}{!item.runnable ? ' · not enabled' : ''}</option>)}
+          </select>
+          {chosen ? <div className="framework-detection"><CircleDot size={15}/><div><strong>{chosen.evidence}</strong><span>{chosen.runnable ? 'Execution requires a prepared Docker image and project dependencies.' : 'Detection only. Execution is not available for this framework.'}</span></div></div> : selectedId && !loading && <p className="framework-muted">{options.length > 1 ? 'This project declares multiple frameworks. Select one before running tests.' : 'No selected test framework is available.'}</p>}
+        </details>
       </div>
     </div>
     <div className="framework-runbar">
@@ -220,7 +221,7 @@ export default function FrameworkWorkspace({ active, projects, selectedId, busy,
     </div>
     <div className="framework-status" aria-live="polite">
       {error && <div className="framework-error" role="alert"><AlertCircle size={17}/> {error}</div>}
-      <div className="framework-result-header"><div><h2>Test results</h2><p>Results appear only after the backend has executed a real job.</p></div><button type="button" className="framework-refresh" disabled={!job || refreshing || starting} onClick={() => void refreshStatus()}><RefreshCw size={15} className={refreshing ? "spin" : ""}/> {refreshing ? "Refreshing..." : "Refresh Status"}</button></div>
+      <div className="framework-result-header"><div><h2>3 · Review test results</h2><p>Results appear only after the backend has executed a real job.</p></div><button type="button" className="framework-refresh" disabled={!job || refreshing || starting} onClick={() => void refreshStatus()}><RefreshCw size={15} className={refreshing ? "spin" : ""}/> {refreshing ? "Refreshing..." : "Refresh Status"}</button></div>
       {!job ? <div className="framework-empty"><FlaskConical size={27}/><p>No test run selected yet.</p><span>Choose a detected, runnable framework to begin.</span></div> : <>
         <div className="framework-job-line"><strong><span className={`framework-dot ${running ? 'working' : complete && failures === 0 ? 'good' : 'bad'}`}/>{running ? 'Execution in progress' : complete ? failures ? 'Tests completed with failures' : 'Tests completed' : job.status === 'error' ? 'Execution incomplete' : job.status}</strong><span>{labelOf(job.kind || report?.framework || '')} · {job.job_id.slice(0, 8)} · {report?.execution?.backend || 'Docker'}</span></div>
         <div className="framework-metrics"><div><CheckCircle2 size={16}/><strong>{complete ? passes : '—'}</strong><span>Passed</span></div><div><XCircle size={16}/><strong>{complete ? failures : '—'}</strong><span>Failed</span></div><div><CircleDot size={16}/><strong>{complete ? skips : '—'}</strong><span>Skipped</span></div><div><Clock3 size={16}/><strong>{typeof report?.execution?.duration_seconds === 'number' ? `${report.execution.duration_seconds.toFixed(1)}s` : '—'}</strong><span>Duration</span></div></div>

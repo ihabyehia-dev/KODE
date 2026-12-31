@@ -1,0 +1,48 @@
+name: KODE release candidate
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: python tools/prepare_kode_release.py
+      - run: python -m pip install build
+      - run: python -m build
+      - name: Check generated wheel includes frontend
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          wheels = list(Path('dist').glob('*.whl'))
+          assert len(wheels) == 1, wheels
+          with ZipFile(wheels[0]) as z:
+              names = z.namelist()
+              assert 'catch/web/ui_dist/index.html' in names, 'missing packaged UI'
+              assert any(name.startswith('catch/web/ui_dist/assets/') for name in names), 'missing production assets'
+          print('Release wheel contains production frontend.')
+          PY
+      - run: python tools/verify_distribution.py dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kode-release-candidate
+          path: dist/*
+          if-no-files-found: error

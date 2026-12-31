@@ -25,7 +25,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "httpx>=0.24"]
+dev = ["pytest>=8.0", "pytest-asyncio>=1.0,<2.0", "ruff>=0.6", "mypy>=1.10", "httpx>=0.24"]
 runtime = ["pytest>=8.0", "coverage>=7.0"]
 web = ["fastapi>=0.115", "uvicorn>=0.30", "python-multipart>=0.0.9", "pytest>=8.0", "coverage>=7.0"]
 
@@ -67,6 +67,7 @@ pretty = true
 minversion = "8.0"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.setuptools.package-data]
-catch = ["py.typed", "testing/js_driver.js", "web/multilanguage.html"]
+catch = ["py.typed", "testing/js_driver.js", "web/multilanguage.html", "web/ui_dist/*", "web/ui_dist/assets/*"]
