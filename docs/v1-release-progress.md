@@ -1,31 +1,22 @@
-# KODE v1.0 Release Progress — Final Planned PR #7
+# KODE v1.0.0 Release Candidate
 
-Base: `44cc854`, branch `feat/kode-v1-production-release`.
+## Verified
+- Nine development and documentation pull requests merged.
+- Two independent Windows installations completed successfully.
+- Frontend production builds and targeted security regression tests passed.
+- KODE Studio loaded successfully in Chrome on isolated loopback ports.
+- ZIP project import, project file discovery, and project-aware Ollama chat tested.
+- Existing Ollama models detected and used successfully.
 
-## Implemented in the first integration batch
+## Known limitations and accepted risks
+- Single-user, localhost-only application without user authentication. Never expose the API publicly.
+- Four low-severity npm advisories affect transitive KaTeX dependencies. No forced compatibility-breaking override was applied.
+- Model download initiation and progress were observed; installation completion was not verified.
+- Some complete end-to-end workflows, including Docker verification, remain unverified.
 
-- New project-snapshot editor API: read, optimistic-hash conflict detection, preview, explicit apply, private candidate copy and rollback through existing project machinery.
-- Existing queue-backed Ollama can suggest a **draft** full-file edit without writing it to disk.
-- Read-only bounded project-wide lexical research and evidence-cited AI question workflow.
-- Workspace and Research interface integrated into existing React navigation.
-- Browser-local saved conversations; server-side project snapshots moved from OS temp to `~/.kode/data` (override with `KODE_DATA_DIR`); explicit dry-run legacy migration utility.
-- Production static-asset fallback in FastAPI, production-oriented PowerShell launcher, and a release-candidate workflow for embedding frontend assets in the Python wheel.
-- New API/security regression tests.
+## Required before publishing
+- Build and verify the v1.0.0 wheel and source distribution.
+- Confirm GitHub CI and release-candidate artifact checks.
+- Review release notes and publish the GitHub Release with downloadable assets.
 
-## Verified so far
-
-- Focused API regression tests are run in this environment and recorded in the response delivering this batch.
-- Frontend TypeScript build is **not verified** in this environment because npm dependencies were unavailable; Windows and GitHub CI must run it.
-- Ruff/Mypy and full test suite require local or CI verification. Do **not** mark these as passed based on previous PRs.
-
-## Open release blockers — do not merge v1.0 prematurely
-
-- Complete React type checking and ESLint, fix all new and release-relevant existing errors.
-- Validate Windows and Linux launch/installation and production SPA delivery.
-- Verify packaged wheel includes built React UI, CLI, runtime dependencies and clean install.
-- Browser E2E coverage for upload, research, edit preview/approval and AI cancellation.
-- Full backend suite/CI and dependency vulnerability review.
-- Review threat model, data migration, restart behavior, and persistent chat semantics.
-- Real local Ollama smoke tests and final release acceptance; no v1.0 tag until GO.
-
-**Status: IN PROGRESS / NO-GO.** All work remains on the same planned PR #7 branch.
+**Status: RELEASE CANDIDATE / NOT YET PUBLISHED.**

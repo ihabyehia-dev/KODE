@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kode-testing"
-version = "0.1.0"
+version = "1.0.0"
 description = "KODE - local-first AI-assisted coding, analysis, and software testing"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +14,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Ihab Yehia" }]
 keywords = ["testing", "static-analysis", "quality", "python", "ai", "developer-tools"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",

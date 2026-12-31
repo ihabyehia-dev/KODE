@@ -49,7 +49,7 @@ from catch.web.research_api import router as research_router
 from catch.web.security import LocalBrowserGuard
 from catch.web.workspace_api import router as workspace_router
 
-app = FastAPI(title="CATCH Web V2", version="0.7.0")
+app = FastAPI(title="KODE", version="1.0.0")
 app.include_router(queue_router)
 app.include_router(chat_queue_router)
 app.include_router(research_router)

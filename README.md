@@ -13,7 +13,7 @@ KODE brings a Python CLI, a web-based project workspace, Docker-backed test exec
 </div>
 
 > [!IMPORTANT]
-> **Release status: pre-1.0 (alpha).** KODE's v1 features have been merged. A fresh installation, browser startup, project ZIP import, and project-aware AI chat have been tested successfully; complete end-to-end verification and final release checks are still pending. This is a **single-user, local-only** application, not an authenticated or production-ready multi-user service. **Never expose its web API to a network or public tunnel.**
+> **Release status: v1.0.0 release candidate (not yet published).** KODE is a single-user, local-only application. Independent installations, browser startup, ZIP import, project-aware AI chat, and targeted security tests have passed. Final distribution verification and release approval remain pending. **Never expose its unauthenticated web API to a network or public tunnel.**
 
 ## Why KODE?
 
@@ -179,9 +179,9 @@ The migration tool does not delete the legacy source files. See the [security do
 
 ## Project status
 
-**Current Python package version: `0.1.0` (alpha).** The codebase retains the historical `catch` Python package for compatibility. KODE is not yet approved for a public v1.0 release.
+**Current Python package version: `1.0.0` (release candidate).** The historical `catch` Python package and CLI alias remain available for compatibility. The public GitHub release has not yet been published.
 
-The next priority is **release validation**, not additional features. Fresh installation, startup, browser rendering, ZIP import, and project-aware AI chat have been exercised successfully. Complete end-to-end workflow checks, security review, and final regression signoff remain before a public v1.0 release.
+The next priority is **final release validation**: verify the built wheel and source distribution, review GitHub CI, and publish the release only after approval. Four low-severity transitive KaTeX advisories are known and have been accepted for this local-only release candidate.
 
 ## Contributing
 
