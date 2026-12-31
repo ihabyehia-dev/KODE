@@ -939,10 +939,28 @@ def _supported_ai_models(names: list[str]) -> list[str]:
         {
             name
             for name in names
-            if name == "gpt-oss:20b" or name.startswith("qwen3-coder:30b")
+            if name in {"gpt-oss:20b", "qwen2.5-coder:1.5b", "qwen2.5-coder:3b", "qwen2.5-coder:7b", "qwen2.5-coder:14b"} or name.startswith("qwen3-coder:30b")
         },
         key=lambda name: (not name.startswith("qwen3-coder:"), name),
     )
+
+
+@app.post("/api/ai/hardware/recommendations")
+async def ai_hardware_recommendations() -> dict[str, Any]:
+    """Opt-in local hardware inspection and model recommendations."""
+    from catch.intelligence.hardware import detect_hardware
+    from catch.intelligence.recommendations import recommend_models
+
+    hardware = await asyncio.to_thread(detect_hardware)
+    status = await ai_chat_status()
+    return {
+        "hardware": hardware.to_dict(),
+        "installed_models": status["models"],
+        "recommendations": [
+            recommendation.to_dict()
+            for recommendation in recommend_models(hardware, status["models"])
+        ],
+    }
 
 
 @app.get("/api/ai/status")
