@@ -13,7 +13,9 @@ from catch.intelligence.queue_ollama import OllamaQueueError, run_ollama_queue_t
 
 
 def _prompt(model: str = "qwen3-coder:30b") -> str:
-    return json.dumps({"model": model, "messages": [{"role": "user", "content": "hello"}]})
+    return json.dumps(
+        {"model": model, "messages": [{"role": "user", "content": "hello"}]}
+    )
 
 
 def test_selected_model_and_visible_content(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -40,6 +42,10 @@ def test_pre_cancel_does_not_contact_ollama(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_incomplete_stream_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: io.BytesIO(b'{"message":{"content":"partial"}}\n'))
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda *args, **kwargs: io.BytesIO(b'{"message":{"content":"partial"}}\n'),
+    )
     with pytest.raises(OllamaQueueError, match="before completing"):
         run_ollama_queue_task(_prompt(), threading.Event())

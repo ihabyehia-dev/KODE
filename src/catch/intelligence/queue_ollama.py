@@ -1,4 +1,3 @@
-
 """Bounded, cancellable local Ollama execution for KODE Queue."""
 
 from __future__ import annotations
