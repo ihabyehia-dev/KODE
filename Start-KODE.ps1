@@ -67,17 +67,16 @@ if (-not (Test-Http -Url $ollamaUrl)) {
     $ollama = Get-Command ollama -ErrorAction SilentlyContinue
 
     if (-not $ollama) {
-        throw 'Ollama is not installed or unavailable on PATH.'
+        Write-Warning 'Ollama is not installed. KODE will start without AI chat.'
     }
-
-    if (Test-Port 11434) {
-        throw 'Port 11434 is occupied, but the Ollama API is not responding.'
+    elseif (Test-Port 11434) {
+        Write-Warning 'Port 11434 is occupied but Ollama is not responding. AI chat will be unavailable.'
     }
-
-    Start-Process -FilePath $ollama.Source -ArgumentList 'serve' -WindowStyle Hidden
-
-    if (-not (Wait-ForHttp -Url $ollamaUrl -Attempts 30)) {
-        throw 'Ollama did not become ready.'
+    else {
+        Start-Process -FilePath $ollama.Source -ArgumentList 'serve' -WindowStyle Hidden
+        if (-not (Wait-ForHttp -Url $ollamaUrl -Attempts 30)) {
+            Write-Warning 'Ollama did not become ready. AI chat will be unavailable.'
+        }
     }
 }
 
