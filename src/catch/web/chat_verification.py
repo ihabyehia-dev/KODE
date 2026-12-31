@@ -61,8 +61,9 @@ def _syntax_check(candidate: Path, relative_path: str) -> None:
     )
 
 
-
-def _functional_cases(question: str, source: str) -> tuple[str, list[tuple[int, bool]]] | None:
+def _functional_cases(
+    question: str, source: str
+) -> tuple[str, list[tuple[int, bool]]] | None:
     """Return independently specified, deterministic cases for a narrow contract.
 
     Never derive expected values from model-produced code. Unknown contracts
@@ -76,17 +77,23 @@ def _functional_cases(question: str, source: str) -> tuple[str, list[tuple[int, 
         tree = ast.parse(source)
     except SyntaxError:
         return None
-    if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and
-               node.name == "is_prime" for node in tree.body):
+    if not any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == "is_prime"
+        for node in tree.body
+    ):
         return None
     values = (-5, 0, 1, 2, 3, 4, 17, 25, 97)
+
     def expected(n: int) -> bool:
-        return n >= 2 and all(n % k for k in range(2, int(n ** 0.5) + 1))
+        return n >= 2 and all(n % k for k in range(2, int(n**0.5) + 1))
+
     return "is_prime", [(n, expected(n)) for n in values]
 
 
-def _functional_check(candidate: Path, relative_path: str,
-                      cases: tuple[str, list[tuple[int, bool]]]) -> None:
+def _functional_check(
+    candidate: Path, relative_path: str, cases: tuple[str, list[tuple[int, bool]]]
+) -> None:
     """Write independently derived behavioral assertions to a throwaway tree."""
     function, expectations = cases
     test_dir = candidate / "kode_generated_functional_check"
@@ -109,11 +116,21 @@ def _functional_check(candidate: Path, relative_path: str,
     )
 
 
-def _result_footer(status: str, report: dict[str, Any] | None, *,
-                   project_tested: bool, repairs: int, block_count: int,
-                   functional_tests: int = 0,
-                   reason: str = "") -> str:
-    extra = f" Only 1 of {block_count} Python code blocks was checked." if block_count > 1 else ""
+def _result_footer(
+    status: str,
+    report: dict[str, Any] | None,
+    *,
+    project_tested: bool,
+    repairs: int,
+    block_count: int,
+    functional_tests: int = 0,
+    reason: str = "",
+) -> str:
+    extra = (
+        f" Only 1 of {block_count} Python code blocks was checked."
+        if block_count > 1
+        else ""
+    )
     if status == "passed" and report:
         counts = report.get("counts") or {}
         passed = counts.get("passed", 0)
@@ -125,8 +142,10 @@ def _result_footer(status: str, report: dict[str, Any] | None, *,
             detail = f"{passed} pytest checks passed in Docker on the temporary project"
             if skipped:
                 detail += f"; {skipped} skipped"
-            scope = ("A syntax test was supplied, but test discovery and behavioral coverage "
-                     "depend on the project's pytest configuration. Passing is not proof of correctness.")
+            scope = (
+                "A syntax test was supplied, but test discovery and behavioral coverage "
+                "depend on the project's pytest configuration. Passing is not proof of correctness."
+            )
         else:
             detail = "Python syntax check passed in Docker"
             scope = "No project behavior or functional tests were verified."
@@ -138,15 +157,25 @@ def _result_footer(status: str, report: dict[str, Any] | None, *,
     if report:
         failures = report.get("failures") or []
         if failures:
-            details = "\n\n" + "\n".join(f"- {str(failure)[:450]}" for failure in failures[:3])
-    return (f"\n\n---\n**Docker verification: {status}.** "
-            f"{str(detail)[:350]} No project files were changed. "
-            f"Repairs attempted: {repairs}.{extra}{details}")
+            details = "\n\n" + "\n".join(
+                f"- {str(failure)[:450]}" for failure in failures[:3]
+            )
+    return (
+        f"\n\n---\n**Docker verification: {status}.** "
+        f"{str(detail)[:350]} No project files were changed. "
+        f"Repairs attempted: {repairs}.{extra}{details}"
+    )
 
 
-def verify_chat_answer(answer: str, *, question: str, project_id: str | None,
-                       model: str, cancel: threading.Event,
-                       progress: Callable[[str, int], None] | None = None) -> str:
+def verify_chat_answer(
+    answer: str,
+    *,
+    question: str,
+    project_id: str | None,
+    model: str,
+    cancel: threading.Event,
+    progress: Callable[[str, int], None] | None = None,
+) -> str:
     """Check one generated Python implementation and repair it up to 3 times.
 
     Any untestable response remains usable but is clearly labeled unverified.
@@ -155,16 +184,24 @@ def verify_chat_answer(answer: str, *, question: str, project_id: str | None,
     blocks = _python_blocks(answer)
     if not blocks:
         if _FENCE.search(answer):
-            return answer + ("\n\n---\n**Docker verification:** Not run. "
-                             "Automatic chat verification currently supports fenced Python code only.")
+            return answer + (
+                "\n\n---\n**Docker verification:** Not run. "
+                "Automatic chat verification currently supports fenced Python code only."
+            )
         return answer
     if cancel.is_set():
         return answer
     match = max(blocks, key=lambda item: len(item.group(1)))
     content = match.group(1).strip("\n") + "\n"
     if len(content.encode("utf-8")) > _MAX_CODE:
-        return answer + _result_footer("unavailable", None, project_tested=False,
-                                       repairs=0, block_count=len(blocks), reason="Generated Python code exceeds the 16 KB verification limit.")
+        return answer + _result_footer(
+            "unavailable",
+            None,
+            project_tested=False,
+            repairs=0,
+            block_count=len(blocks),
+            reason="Generated Python code exceeds the 16 KB verification limit.",
+        )
     report: dict[str, Any] | None = None
     attempt = 0
     project_tested = False
@@ -177,6 +214,7 @@ def verify_chat_answer(answer: str, *, question: str, project_id: str | None,
             target_path = "generated_answer.py"
             if project_id:
                 from catch.web import app as api
+
                 with api.LOCK:
                     source = api.project_source(project_id)
                     api.verify_tree(source)
@@ -199,40 +237,87 @@ def verify_chat_answer(answer: str, *, question: str, project_id: str | None,
                     functional_tests = len(cases[1])
             for attempt in range(_MAX_REPAIRS + 1):
                 if cancel.is_set():
-                    return answer + _result_footer("cancelled", report, project_tested=project_tested,
-                                                   repairs=max(0, attempt - 1), block_count=len(blocks))
+                    return answer + _result_footer(
+                        "cancelled",
+                        report,
+                        project_tested=project_tested,
+                        repairs=max(0, attempt - 1),
+                        block_count=len(blocks),
+                    )
                 verify._check_content(content)
                 if progress:
                     progress("verifying", attempt + 1)
-                (candidate / target_path).write_text(content, encoding="utf-8", newline="")
+                (candidate / target_path).write_text(
+                    content, encoding="utf-8", newline=""
+                )
                 report = verify._verify(candidate)
                 last_good_content = content
                 if cancel.is_set():
-                    return answer + _result_footer("cancelled", report, project_tested=project_tested,
-                                                   repairs=attempt, block_count=len(blocks),
-                                                   functional_tests=functional_tests)
+                    return answer + _result_footer(
+                        "cancelled",
+                        report,
+                        project_tested=project_tested,
+                        repairs=attempt,
+                        block_count=len(blocks),
+                        functional_tests=functional_tests,
+                    )
                 if report["status"] == "passed":
-                    answer = answer[:match.start(1)] + content.rstrip("\n") + answer[match.end(1):]
-                    return answer + _result_footer("passed", report, project_tested=project_tested,
-                                                   repairs=attempt, block_count=len(blocks),
-                                                   functional_tests=functional_tests)
+                    answer = (
+                        answer[: match.start(1)]
+                        + content.rstrip("\n")
+                        + answer[match.end(1) :]
+                    )
+                    return answer + _result_footer(
+                        "passed",
+                        report,
+                        project_tested=project_tested,
+                        repairs=attempt,
+                        block_count=len(blocks),
+                        functional_tests=functional_tests,
+                    )
                 if report["status"] != "failed" or attempt == _MAX_REPAIRS:
                     break
                 if progress:
                     progress("repairing", attempt + 1)
-                content = verify._repair(model, target_path, question, content, report, cancel)
+                content = verify._repair(
+                    model, target_path, question, content, report, cancel
+                )
             # Keep the most recently tested candidate, not an untested repair.
             if last_good_content != match.group(1).strip("\n") + "\n":
-                answer = answer[:match.start(1)] + last_good_content.rstrip("\n") + answer[match.end(1):]
+                answer = (
+                    answer[: match.start(1)]
+                    + last_good_content.rstrip("\n")
+                    + answer[match.end(1) :]
+                )
             status = report.get("status", "unavailable") if report else "unavailable"
-            reason = "Project tests failed." if status == "failed" and project_tested else "Docker could not verify the generated code."
+            reason = (
+                "Project tests failed."
+                if status == "failed" and project_tested
+                else "Docker could not verify the generated code."
+            )
             if status == "failed" and not project_tested:
-                reason = "Functional tests failed." if functional_tests else "The Docker Python syntax check failed."
-            return answer + _result_footer(status, report, project_tested=project_tested,
-                                           repairs=min(attempt, _MAX_REPAIRS), block_count=len(blocks),
-                                           functional_tests=functional_tests, reason=reason)
+                reason = (
+                    "Functional tests failed."
+                    if functional_tests
+                    else "The Docker Python syntax check failed."
+                )
+            return answer + _result_footer(
+                status,
+                report,
+                project_tested=project_tested,
+                repairs=min(attempt, _MAX_REPAIRS),
+                block_count=len(blocks),
+                functional_tests=functional_tests,
+                reason=reason,
+            )
     except Exception as exc:
         # Never claim success when Docker, source inspection, or repair fails.
-        return answer + _result_footer("unavailable", report, project_tested=project_tested,
-                                       repairs=min(attempt, _MAX_REPAIRS), block_count=len(blocks),
-                                       functional_tests=functional_tests, reason=f"Verification could not finish ({type(exc).__name__}).")
+        return answer + _result_footer(
+            "unavailable",
+            report,
+            project_tested=project_tested,
+            repairs=min(attempt, _MAX_REPAIRS),
+            block_count=len(blocks),
+            functional_tests=functional_tests,
+            reason=f"Verification could not finish ({type(exc).__name__}).",
+        )
