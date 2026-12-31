@@ -18,6 +18,7 @@ type FileEntry = { path: string; size_bytes: number }
 type TestCase = { nodeid: string; outcome: string; message?: string; duration_seconds?: number }
 type DebugContext = { projectId: string; jobId: string; testNodeid?: string }
 type ChatMessage = { role: 'user' | 'assistant'; content: string }
+type QueueChatTask = { id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; result: string | null; error: string | null }
 type ChatRetry = { message: string; history: ChatMessage[]; context: DebugContext | null }
 type ChatSession = { id: number; title: string; messages: ChatMessage[]; context: DebugContext | null }
 type TestReport = { report_complete?: boolean; error?: string; counts?: Record<string, number>; tests?: TestCase[]; execution?: { outcome?: string; exit_code?: number | null; stdout?: string; stderr?: string; duration_seconds?: number; backend?: string; output_truncated?: boolean } }
@@ -201,6 +202,8 @@ function App() {
   const [dragging, setDragging] = useState(false)
   const [chatBusy, setChatBusy] = useState(false)
   const [chatStreamingText, setChatStreamingText] = useState('')
+  const [chatQueueStatus, setChatQueueStatus] = useState('')
+  const chatTaskId = useRef<string | null>(null)
   const [chatError, setChatError] = useState('')
   const [chatContext, setChatContext] = useState<DebugContext | null>(null)
   const chatVersion = useRef(0)
@@ -239,96 +242,63 @@ function App() {
   useEffect(() => { void refreshAI() }, [refreshAI])
   // Shared chat path: interactive questions, a single failed test, and all failures.
   // A retry never duplicates the user's chat bubble or runs a test automatically.
+  const cancelChat = async () => {
+    const id = chatTaskId.current
+    if (!id) return
+    setChatQueueStatus('Cancelling…')
+    try {
+      await request<QueueChatTask>(`/api/ai/queue/tasks/${encodeURIComponent(id)}/cancel`, { method: 'POST' })
+    } catch (cause) {
+      setChatError(cause instanceof Error ? cause.message : 'Unable to cancel the task.')
+    }
+  }
+  // Queue submissions preserve the selected model, history, and debug evidence.
+  // Status updates are real queue states; token-level streaming is not claimed.
   const runChat = async (payload: ChatRetry, version: number) => {
     if (chatBusyRef.current) return
-    const controller = new AbortController()
-    const timeout = window.setTimeout(() => controller.abort(), 390000)
     chatBusyRef.current = true
     setChatBusy(true)
     setChatStreamingText('')
+    setChatQueueStatus('Submitting…')
     setChatError('')
     setChatRetry(payload)
-    let visibleText = ''
-    const body = JSON.stringify({
-      model: aiModel, message: payload.message, history: payload.history,
-      ...(payload.context ? {
-        project_id: payload.context.projectId,
-        job_id: payload.context.jobId,
-        test_nodeid: payload.context.testNodeid,
-      } : {}),
-    })
     try {
-      const response = await fetch('/api/ai/chat/stream', {
+      const task = await request<QueueChatTask>('/api/ai/queue/tasks', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body, signal: controller.signal, cache: 'no-store',
+        body: JSON.stringify({
+          model: aiModel, message: payload.message, history: payload.history,
+          ...(payload.context ? {
+            project_id: payload.context.projectId,
+            job_id: payload.context.jobId,
+            test_nodeid: payload.context.testNodeid,
+          } : {}),
+        }),
       })
-      if (response.status === 404) {
-        // Older compatible backends provide JSON, but no token streaming.
-        const answer = await request<{ reply: string }>('/api/ai/chat', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body, signal: controller.signal,
-        })
-        visibleText = answer.reply || ''
-      } else {
-        if (!response.ok) {
-          let detail = `AI request failed (HTTP ${response.status}).`
-          try {
-            const data: unknown = await response.json()
-            if (isRecord(data) && typeof data.detail === 'string') detail = data.detail
-          } catch { /* Generic HTTP error still applies. */ }
-          throw new Error(detail)
+      chatTaskId.current = task.id
+      const deadline = Date.now() + 390000
+      let current = task
+      while (!['completed', 'failed', 'cancelled'].includes(current.status)) {
+        if (Date.now() > deadline) {
+          await request<QueueChatTask>(`/api/ai/queue/tasks/${encodeURIComponent(task.id)}/cancel`, { method: 'POST' }).catch(() => undefined)
+          throw new Error('The AI task timed out and cancellation was requested.')
         }
-        if (!response.body) throw new Error('The backend returned no readable response stream.')
-        const reader = response.body.getReader()
-        const decoder = new TextDecoder()
-        let buffer = ''
-        let streamDone = false
-        let lastUiUpdate = 0
-        const receiveEvent = (raw: string) => {
-          const event = /(?:^|\n)event:\s*([^\n]+)/.exec(raw)?.[1]?.trim()
-          const payloadLine = /(?:^|\n)data:\s*([^\n]+)/.exec(raw)?.[1]
-          if (!payloadLine) return
-          let parsed: unknown
-          try { parsed = JSON.parse(payloadLine) } catch { throw new Error('Invalid response stream event.') }
-          if (!isRecord(parsed)) throw new Error('Invalid response stream event.')
-          if (event === 'token') {
-            if (typeof parsed.text !== 'string') throw new Error('Invalid response stream text.')
-            visibleText += parsed.text
-            const now = Date.now()
-            if (chatVersion.current === version && (!lastUiUpdate || now - lastUiUpdate >= 65)) { setChatStreamingText(visibleText); lastUiUpdate = now }
-          } else if (event === 'done') streamDone = true
-          else if (event === 'error') throw new Error(typeof parsed.message === 'string' ? parsed.message : 'The AI stream failed.')
-        }
-        while (!streamDone) {
-          const chunk = await reader.read()
-          if (chunk.done) break
-          buffer += decoder.decode(chunk.value, { stream: true }).replace(/\r\n/g, '\n')
-          if (buffer.length > 200000) throw new Error('Response stream buffer limit reached.')
-          let end = buffer.indexOf('\n\n')
-          while (end >= 0) {
-            receiveEvent(buffer.slice(0, end))
-            buffer = buffer.slice(end + 2)
-            end = buffer.indexOf('\n\n')
-          }
-        }
-        void reader.cancel().catch(() => undefined)
-        if (!streamDone) throw new Error('The AI connection ended before the response completed.')
+        if (chatVersion.current !== version) return
+        setChatQueueStatus(current.status === 'queued' ? 'Queued · Waiting for available AI worker' : 'Running · Ollama is generating your answer')
+        await wait(450)
+        current = await request<QueueChatTask>(`/api/ai/queue/tasks/${encodeURIComponent(task.id)}`)
       }
-      if (!visibleText.trim()) throw new Error('KODE AI returned no visible answer. Try again.')
-      if (chatVersion.current === version) {
-        setChatMessages(previous => [...previous, { role: 'assistant', content: visibleText.trim() }])
-        setChatRetry(null)
-      }
+      if (chatVersion.current !== version) return
+      if (current.status === 'cancelled') throw new Error('AI task cancelled.')
+      if (current.status === 'failed') throw new Error(current.error || 'AI task failed. Check Ollama and retry.')
+      if (!current.result?.trim()) throw new Error('KODE AI returned no visible answer. Try again.')
+      setChatMessages(previous => [...previous, { role: 'assistant', content: current.result!.trim() }])
+      setChatRetry(null)
     } catch (cause) {
-      if (chatVersion.current === version) {
-        // Keep any actual streamed content on screen if the connection fails.
-        if (visibleText.trim()) setChatMessages(previous => [...previous, { role: 'assistant', content: visibleText }])
-        setChatError(controller.signal.aborted ? 'AI request timed out or was cancelled.' : cause instanceof Error ? cause.message : 'KODE AI could not answer. Please retry.')
-      }
+      if (chatVersion.current === version) setChatError(cause instanceof Error ? cause.message : 'KODE AI could not answer. Please retry.')
     } finally {
-      window.clearTimeout(timeout)
       if (chatVersion.current === version) {
-        setChatStreamingText('')
+        chatTaskId.current = null
+        setChatQueueStatus('')
         chatBusyRef.current = false
         setChatBusy(false)
       }
@@ -1012,7 +982,8 @@ function App() {
         <div className="catch-ai-messages" role="log" aria-label="Conversation" ref={chatScrollRef} onScroll={onChatScroll} aria-live="polite" aria-relevant="additions text">
           {chatMessages.length === 0 && <div className="catch-ai-welcome">What can I help you build, test, or debug today?</div>}
           {chatMessages.map((item, index) => <div key={index} className={`catch-ai-bubble ${item.role}`}><strong>{item.role === 'user' ? 'You' : 'KODE AI'}</strong><div className="catch-ai-reply">{item.role === 'assistant' ? <RichMessage content={item.content}/> : <span className="catch-user-text">{item.content}</span>}</div>{item.role === 'assistant' && <button type="button" className="catch-copy-message" aria-label="Copy assistant response" title="Copy response" onClick={() => void navigator.clipboard.writeText(item.content)}><Copy size={14}/> Copy</button>}</div>)}
-          {chatBusy && <div className="catch-ai-bubble assistant is-thinking" role="status"><strong>KODE AI</strong>{chatStreamingText ? <><div className="catch-ai-reply"><RichMessage content={chatStreamingText}/></div><span className="catch-streaming-status"><LoaderCircle size={13} className="spin"/> Responding...</span></> : <div className="catch-thinking-indicator"><LoaderCircle size={18} className="spin"/><span>Preparing response...</span><span className="catch-thinking-dots" aria-hidden="true"><i/><i/><i/></span></div>}</div>}
+          {chatBusy && <div className="catch-ai-bubble assistant is-thinking" role="status"><strong>KODE AI</strong>{chatStreamingText ? <><div className="catch-ai-reply"><RichMessage content={chatStreamingText}/></div><span className="catch-streaming-status"><LoaderCircle size={13} className="spin"/> Responding...</span></> : <div className="catch-thinking-indicator"><LoaderCircle size={18} className="spin"/><span>{chatQueueStatus || 'Preparing response...'}</span><span className="catch-thinking-dots" aria-hidden="true"><i/><i/><i/></span></div>}</div>}
+          {chatBusy && chatQueueStatus !== '' && chatQueueStatus !== 'Submitting…' && <div className="catch-ai-toolbar"><button type="button" className="btn btn-quiet" onClick={() => void cancelChat()}><Square size={14}/> Cancel AI task</button></div>}
           {chatError && <div className="catch-ai-bubble assistant catch-ai-inline-error" role="alert"><strong>KODE AI</strong><div className="catch-ai-error"><AlertCircle size={16}/><span>{chatError}</span>{chatRetry && <button type="button" className="btn btn-quiet" disabled={chatBusy || chatStatus !== 'ready'} onClick={() => void runChat(chatRetry, chatVersion.current)}><RefreshCw size={14}/> Retry</button>}</div></div>}
         </div>
           {!!chatMessages.length && <div className="catch-ai-toolbar"><button type="button" className="btn btn-quiet" disabled={chatBusy} onClick={() => { chatVersion.current++; setChatMessages([]); setChatRetry(null); setChatContext(null); setChatError('') }}>Clear conversation</button>{chatMessages.some(item => item.role === 'assistant') && <button type="button" className="btn btn-quiet" onClick={() => void navigator.clipboard.writeText(chatMessages.filter(item => item.role === 'assistant').map(item => item.content).join('\n\n'))}><Copy size={14}/> Copy AI answers</button>}</div>}
