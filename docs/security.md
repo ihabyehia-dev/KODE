@@ -1,6 +1,14 @@
 # Security
 
-CATCH is an early-alpha project. The static Lens path and the explicitly invoked execution path have different trust boundaries. Phase 3 introduced runtime execution and baseline pytest/coverage integration; Phase 4 selection is conservative and the Phase 5–11 modules add candidate generation, diagnostics, mutation testing, advisory AI, verification and static reporting.
+KODE v1.0.0 is a published, single-user, local-first application. Its legacy `catch` Python package and CLI remain for compatibility. KODE includes a non-executing static analysis path, optional explicitly authorized test execution, a local web workspace, and advisory Ollama integration. These features have **different trust boundaries**; publishing v1.0.0 does not imply a comprehensive security audit or safe public-network deployment. Historical phase/module names below describe implementation details, not unreleased milestones.
+
+## Web workspace and localhost boundary
+
+- **Do not expose the FastAPI server publicly.** Bind it to `127.0.0.1`; there is no user login, authentication, or multi-user isolation. Host and origin validation do not make an exposed server safe. Do not publish it through a LAN interface, reverse proxy, or tunnel.
+- Project ZIPs and uploaded files are treated as untrusted input and stored as KODE-managed snapshots under `~/.kode/data` by default (or `KODE_DATA_DIR`). Review inputs and keep sensitive content out of snapshots.
+- Workspace editor changes require explicit approval and affect KODE-managed snapshots, not the original Git checkout. Generated AI suggestions are untrusted and must be reviewed before approval.
+- Browser chat history uses local storage. The selected prompts and source evidence are sent to the configured Ollama endpoint; use loopback for a local deployment and review sensitive material before submitting it.
+- Docker-backed and trusted-local execution paths remain separate. Neither Docker restrictions nor a successful test result proves malicious code is harmless.
 
 ## Static analysis: implemented controls
 
@@ -13,7 +21,7 @@ Lens reads regular Python source as data, decodes it and builds AST facts. It do
 
 ## Static analysis: remaining limits
 
-- Use a trusted CATCH installation and working directory, passing the repository path as data to the installed CLI. For Python module invocation, use `python -I -m catch` from a trusted environment. Python startup/imports may otherwise be influenced by the environment.
+- Use a trusted KODE installation and working directory, passing the repository path as data to the installed `kode` CLI (`catch` is still supported as a compatibility alias). For legacy Python module invocation, use `python -I -m catch` from a trusted environment. Python startup/imports may otherwise be influenced by the environment.
 - Analyze stable checkouts. Path-based checks cannot eliminate filesystem races, hardlinks, bind mounts or hostile concurrent modifications. Lens is not a filesystem sandbox.
 - See [discovery policy](lens-discovery.md) for entry limits. Repository-wide file-count, source-byte, AST-node and elapsed-time budgets are available in the opt-in `--format budget` analysis report. They are best effort, not a hard timeout or memory limit. Static metrics do not provide global time, memory or aggregate-byte caps. Large trees or pathological syntax may exhaust process resources; this is not guaranteed recoverable.
 - Reports contain filenames and symbol names that may disclose secrets. There is no comprehensive secret detection or redaction. Trust cache contents and treat reports as potentially sensitive.
@@ -21,7 +29,7 @@ Lens reads regular Python source as data, decodes it and builds AST facts. It do
 
 See [resource budgets](resource-budgets.md) and [control-flow metrics](lens-control-flow.md).
 
-## Runtime: implemented controls in Phase 3
+## Runtime: execution trust boundaries
 
 The runtime provides versioned execution contracts and separate backends.
 
@@ -50,7 +58,7 @@ See [Docker pytest integration](pytest-docker.md), [Scope](scope.md) and the [pi
 - Snapshot credential/secret exclusions are filename-based defense in depth. Renamed, encoded, inline or otherwise unusual secret files may still be copied; exclude or sanitize sensitive workspace content before executing untrusted tests. Local execution has access to the host filesystem outside the snapshot.
 - Forge's pinned-directory and post-write checks narrow concurrent filesystem race windows, but they are not a complete defense against a hostile process with the same or higher privileges, kernel/filesystem bugs or non-cooperating network/shared filesystems. Windows no-clobber and overwrite backup safety require hard-link support on the destination volume; when unavailable, writes fail safely.
 
-## Phase 5–11 security controls
+## Additional analysis, generation, and AI security controls
 
 ### Static analysis and Forge
 
@@ -139,6 +147,6 @@ See [Docker pytest integration](pytest-docker.md), [Scope](scope.md) and the [pi
 
 ## Future hardening
 
-Further independent security testing, release provenance and reproducible dependencies remain development objectives. Phase 4 test selection and implemented optional AI integration must preserve these trust boundaries. Repository text, issues, generated code and output must be treated as untrusted data; future model tooling requires constrained access, reviewable changes and safeguards against leaking secrets. Prompt delimiters alone are not a security boundary.
+Independent security review, stronger release provenance, and reproducible dependency management remain future work. The v1.0.0 release accepted four low-severity advisories affecting transitive KaTeX packages; review dependency updates for a later release rather than assuming the advisories are resolved. Repository text, issues, generated code, and execution output remain untrusted data. Maintain constrained tool access, reviewable changes, and safeguards against secret disclosure; prompt delimiters are not a security boundary.
 
-Report suspected vulnerabilities privately through the repository's [Security page](https://github.com/ihabyehia-dev/CATCH/security) where private reporting is available. Avoid publishing exploit details, credentials or sensitive reports in public issues.
+Report vulnerabilities privately through the [KODE GitHub Security page](https://github.com/ihabyehia-dev/KODE/security) when a private reporting channel is available. Do not publish exploit details, credentials, or sensitive reports in public issues.
