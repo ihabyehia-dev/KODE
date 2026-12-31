@@ -1,4 +1,3 @@
-
 """API regression tests for KODE's opt-in ranked Model Hub."""
 
 from __future__ import annotations
@@ -65,10 +64,7 @@ def test_hardware_recommendations_endpoint(monkeypatch):
     assert recommendations[0]["fits_gpu"] is True
     assert recommendations[0]["fits_ram"] is True
 
-    gpt_oss = next(
-        item for item in recommendations
-        if item["model"] == "gpt-oss:20b"
-    )
+    gpt_oss = next(item for item in recommendations if item["model"] == "gpt-oss:20b")
 
     assert gpt_oss["fits_ram"] is True
     assert gpt_oss["fits_gpu"] is False
@@ -102,10 +98,7 @@ def test_hardware_endpoint_reports_installed_models(monkeypatch):
 
     assert data["installed_models"] == ["gpt-oss:20b"]
 
-    installed = [
-        item for item in data["recommendations"]
-        if item["installed"]
-    ]
+    installed = [item for item in data["recommendations"] if item["installed"]]
 
     assert len(installed) == 1
     assert installed[0]["model"] == "gpt-oss:20b"

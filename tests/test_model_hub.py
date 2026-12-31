@@ -1,4 +1,3 @@
-
 """Regression tests for KODE's ranked hardware-aware model recommendations."""
 
 from __future__ import annotations
@@ -57,9 +56,7 @@ def test_larger_models_remain_visible():
 
 def test_gpu_offloading_is_not_insufficient_ram():
     result = recommend_models(hardware(32, 10))
-    gpt_oss = next(
-        item for item in result if item.model == "gpt-oss:20b"
-    )
+    gpt_oss = next(item for item in result if item.model == "gpt-oss:20b")
 
     assert gpt_oss.estimated_memory_gb == 16.0
     assert gpt_oss.fits_ram is True
@@ -111,12 +108,9 @@ def test_installed_status_improves_ranking():
         ["gpt-oss:20b"],
     )
 
-    original_rank = next(
-        item.rank for item in without if item.model == "gpt-oss:20b"
-    )
+    original_rank = next(item.rank for item in without if item.model == "gpt-oss:20b")
     installed_rank = next(
-        item.rank for item in with_installed
-        if item.model == "gpt-oss:20b"
+        item.rank for item in with_installed if item.model == "gpt-oss:20b"
     )
 
     assert installed_rank <= original_rank

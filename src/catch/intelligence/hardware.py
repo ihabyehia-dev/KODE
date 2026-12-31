@@ -51,6 +51,7 @@ def _ram_bytes() -> int | None:
     system = platform.system()
 
     if system == "Windows":
+
         class MemoryStatus(ctypes.Structure):
             _fields_ = [
                 ("length", ctypes.c_ulong),

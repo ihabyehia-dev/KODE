@@ -939,7 +939,15 @@ def _supported_ai_models(names: list[str]) -> list[str]:
         {
             name
             for name in names
-            if name in {"gpt-oss:20b", "qwen2.5-coder:1.5b", "qwen2.5-coder:3b", "qwen2.5-coder:7b", "qwen2.5-coder:14b"} or name.startswith("qwen3-coder:30b")
+            if name
+            in {
+                "gpt-oss:20b",
+                "qwen2.5-coder:1.5b",
+                "qwen2.5-coder:3b",
+                "qwen2.5-coder:7b",
+                "qwen2.5-coder:14b",
+            }
+            or name.startswith("qwen3-coder:30b")
         },
         key=lambda name: (not name.startswith("qwen3-coder:"), name),
     )

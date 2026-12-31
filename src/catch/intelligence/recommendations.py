@@ -1,4 +1,3 @@
-
 """Hardware-aware ranked local coding model recommendations for KODE."""
 
 from __future__ import annotations
