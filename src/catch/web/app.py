@@ -36,8 +36,10 @@ from catch.runtime.models import ExecutionBudget
 from catch.scope.coverage import run_coverage
 from catch.testing.multilanguage import detect_frameworks, run_framework
 from catch.testing.pytest_adapter import run_pytest
+from catch.web.queue_api import router as queue_router
 
 app = FastAPI(title="CATCH Web V2", version="0.7.0")
+app.include_router(queue_router)
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_EXTRACTED = 100 * 1024 * 1024
 MAX_FILES = 3000
