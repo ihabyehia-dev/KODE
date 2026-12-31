@@ -10,6 +10,7 @@ import './App.css'
 import ModelHub from './ModelHub'
 import FrameworkWorkspace from './FrameworkWorkspace'
 import RichMessage from './RichMessage'
+import KodeStudio from './KodeStudio'
 
 type Project = { project_id: string; name: string; created_at?: number; file_count?: number; diagnostic_count?: number; source_sha256?: string }
 type Diagnostic = { severity?: string; level?: string; message?: string; description?: string; code?: string; rule?: string; path?: string; file?: string; line?: number }
@@ -18,9 +19,32 @@ type FileEntry = { path: string; size_bytes: number }
 type TestCase = { nodeid: string; outcome: string; message?: string; duration_seconds?: number }
 type DebugContext = { projectId: string; jobId: string; testNodeid?: string }
 type ChatMessage = { role: 'user' | 'assistant'; content: string }
-type QueueChatTask = { id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; result: string | null; error: string | null }
+type QueueChatTask = { id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; result: string | null; error: string | null; phase?: 'generating' | 'verifying' | 'repairing'; attempt?: number }
 type ChatRetry = { message: string; history: ChatMessage[]; context: DebugContext | null }
 type ChatSession = { id: number; title: string; messages: ChatMessage[]; context: DebugContext | null }
+
+const CHAT_STORAGE_KEY = 'kode-v1-conversations'
+function readStoredConversations(): { current: ChatSession | null; recent: ChatSession[] } {
+  try {
+    const raw = window.localStorage.getItem(CHAT_STORAGE_KEY)
+    if (!raw || raw.length > 800_000) return { current: null, recent: [] }
+    const data: unknown = JSON.parse(raw)
+    if (!isRecord(data)) return { current: null, recent: [] }
+    const session = (item: unknown): ChatSession | null => {
+      if (!isRecord(item) || !Number.isSafeInteger(item.id) || Number(item.id) < 1 || !Array.isArray(item.messages)) return null
+      const messages: ChatMessage[] = item.messages.slice(-40).flatMap((entry: unknown) => {
+        if (!isRecord(entry) || (entry.role !== 'user' && entry.role !== 'assistant') || typeof entry.content !== 'string') return []
+        return [{ role: entry.role, content: entry.content.slice(0, 12_000) }]
+      })
+      const context = isRecord(item.context) && typeof item.context.projectId === 'string' && typeof item.context.jobId === 'string'
+        ? { projectId: item.context.projectId, jobId: item.context.jobId, ...(typeof item.context.testNodeid === 'string' ? { testNodeid: item.context.testNodeid } : {}) }
+        : null
+      return { id: Number(item.id), title: typeof item.title === 'string' ? item.title.slice(0, 60) : 'Conversation', messages, context }
+    }
+    return { current: session(data.current), recent: Array.isArray(data.recent) ? data.recent.slice(0, 15).map(session).filter((item): item is ChatSession => item !== null) : [] }
+  } catch { return { current: null, recent: [] } }
+}
+
 type TestReport = { report_complete?: boolean; error?: string; counts?: Record<string, number>; tests?: TestCase[]; execution?: { outcome?: string; exit_code?: number | null; stdout?: string; stderr?: string; duration_seconds?: number; backend?: string; output_truncated?: boolean } }
 type CoverageReport = { report_complete?: boolean; percent?: number | null; error?: string; files?: Array<{ path: string; percent?: number | null; missing_lines?: number[] }> }
 type MutationReport = { score?: number | null; error?: string; baseline?: { ok?: boolean }; baseline_ok?: boolean; counts?: Record<string, number>; results?: Array<{ id: string; file: string; line: number; operator: string; status: string; description?: string }> }
@@ -49,6 +73,7 @@ const START_OVER_SELECTION = '__start_over__'
 const SHOW_LEGACY_TESTING_UI = false // Archived for a future standalone project; never rendered.
 const active = (status?: string) => status === 'running' || status === 'queued'
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+const storedConversations = readStoredConversations()
 const niceName = (value: string) => value.replace(/\.zip$/i, '').replace(/[_-]+/g, ' ')
 const safeNumber = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
 const formatSeconds = (value: unknown) => safeNumber(value) !== null ? `${safeNumber(value)!.toFixed(1)}s` : 'Not available'
@@ -168,12 +193,14 @@ function MiniMetric({ label, value, hint, tone }: { label: string; value: ReactN
 function App() {
   // Navigation never destroys the running AI conversation or Python workflow state.
   const [activeView, setActiveView] = useState<'chat' | 'catch' | 'settings'>('chat')
+  const [showEditor, setShowEditor] = useState(false)
+  const [projectContextNotice, setProjectContextNotice] = useState('')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 650px)').matches)
   const [searchVisible, setSearchVisible] = useState(false)
   const [chatSearch, setChatSearch] = useState('')
-  const [chatIdentity, setChatIdentity] = useState(1)
-  const [recentChats, setRecentChats] = useState<ChatSession[]>([])
-  const chatIdentitySequence = useRef(1)
+  const [chatIdentity, setChatIdentity] = useState(storedConversations.current?.id ?? 1)
+  const [recentChats, setRecentChats] = useState<ChatSession[]>(storedConversations.recent)
+  const chatIdentitySequence = useRef(Math.max(1, storedConversations.current?.id ?? 1, ...storedConversations.recent.map(item => item.id)))
   const [pendingFailure, setPendingFailure] = useState('')
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedId, setSelectedId] = useState('')
@@ -197,7 +224,7 @@ function App() {
   const followChatRef = useRef(true)
   const [showLatest, setShowLatest] = useState(false)
   const [testingSessionKey, setTestingSessionKey] = useState(0)
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(storedConversations.current?.messages ?? [])
   const [chatRetry, setChatRetry] = useState<ChatRetry | null>(null)
   const [dragging, setDragging] = useState(false)
   const [chatBusy, setChatBusy] = useState(false)
@@ -205,9 +232,17 @@ function App() {
   const [chatQueueStatus, setChatQueueStatus] = useState('')
   const chatTaskId = useRef<string | null>(null)
   const [chatError, setChatError] = useState('')
-  const [chatContext, setChatContext] = useState<DebugContext | null>(null)
+  const [chatContext, setChatContext] = useState<DebugContext | null>(storedConversations.current?.context ?? null)
   const chatVersion = useRef(0)
   const chatBusyRef = useRef(false)
+  useEffect(() => {
+    try {
+      const current: ChatSession = { id: chatIdentity, title: 'Current conversation', messages: chatMessages.slice(-40), context: chatContext }
+      const recent = recentChats.slice(0, 15).map(item => ({ ...item, messages: item.messages.slice(-40) }))
+      window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({ current, recent }))
+    } catch { /* Browsers with disabled storage can still use in-memory chat. */ }
+  }, [chatIdentity, chatMessages, chatContext, recentChats])
+
   const jumpToLatest = () => {
     const panel = chatScrollRef.current
     if (panel) { panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' }); followChatRef.current = true; setShowLatest(false) }
@@ -263,6 +298,11 @@ function App() {
     setChatError('')
     setChatRetry(payload)
     try {
+      // The backend retrieves trusted, bounded project evidence and runs Docker
+      // checks automatically. The user-visible chat message stays unchanged.
+      if (selectedId && !payload.context) setProjectContextNotice('KODE checks project context automatically for each question.')
+      else if (!selectedId && !payload.context) setProjectContextNotice('General AI chat · Python code is checked in Docker when possible.')
+      if (chatVersion.current !== version) return
       const task = await request<QueueChatTask>('/api/ai/queue/tasks', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -271,11 +311,11 @@ function App() {
             project_id: payload.context.projectId,
             job_id: payload.context.jobId,
             test_nodeid: payload.context.testNodeid,
-          } : {}),
+          } : selectedId ? { project_id: selectedId } : {}),
         }),
       })
       chatTaskId.current = task.id
-      const deadline = Date.now() + 390000
+      const deadline = Date.now() + 900000
       let current = task
       while (!['completed', 'failed', 'cancelled'].includes(current.status)) {
         if (Date.now() > deadline) {
@@ -283,7 +323,7 @@ function App() {
           throw new Error('The AI task timed out and cancellation was requested.')
         }
         if (chatVersion.current !== version) return
-        setChatQueueStatus(current.status === 'queued' ? 'Queued · Waiting for available AI worker' : 'Running · Ollama is generating your answer')
+        setChatQueueStatus(current.status === 'queued' ? 'Queued · Waiting for available AI worker' : current.phase === 'verifying' ? `Docker verifying code · pass ${current.attempt || 1}` : current.phase === 'repairing' ? `Qwen repairing failed tests · attempt ${current.attempt || 1} of 3` : 'Qwen generating your answer')
         await wait(450)
         current = await request<QueueChatTask>(`/api/ai/queue/tasks/${encodeURIComponent(task.id)}`)
       }
@@ -948,11 +988,12 @@ function App() {
       <nav className="catch-side-nav" aria-label="Main navigation">
         <button type="button" className="catch-side-item" title="New chat" onClick={() => { newConversation(); closeMobileSidebar() }} disabled={chatBusy}><SquarePen size={19}/>{!sidebarCollapsed && <span>New chat</span>}</button>
         <button type="button" className="catch-side-item" title="Search chats" aria-expanded={searchVisible} onClick={() => { setSearchVisible(value => !value); setActiveView('chat') }}><Search size={19}/>{!sidebarCollapsed && <span>Search chats</span>}</button>
+
         <button type="button" className={`catch-side-item catch-side-catch ${activeView === 'catch' ? 'is-active' : ''}`} title="KODE testing" aria-current={activeView === 'catch' ? 'page' : undefined} onClick={() => { setActiveView('catch'); closeMobileSidebar() }}><FlaskConical size={19}/>{!sidebarCollapsed && <><span>KODE Testing</span><ArrowRight size={15} className="catch-side-trailing"/></>}</button>
         <button type="button" className={`catch-side-item ${activeView === 'chat' ? 'is-active' : ''}`} title="AI chat" aria-current={activeView === 'chat' ? 'page' : undefined} onClick={() => { setActiveView('chat'); closeMobileSidebar() }}><MessageSquare size={19}/>{!sidebarCollapsed && <span>AI Chat</span>}</button>
       </nav>
       {!sidebarCollapsed && <div className="catch-side-history">
-        <div className="catch-history-label">Recent conversations <small>this session</small></div>
+        <div className="catch-history-label">Recent conversations <small>saved locally</small></div>
         {searchVisible && <input className="catch-history-search" aria-label="Search recent chats" placeholder="Search conversations" value={chatSearch} onChange={event => setChatSearch(event.target.value)}/>}
         <div className="catch-history-scroll">
           {chatSidebar.length ? chatSidebar.map(item => <button key={item.id} type="button" disabled={chatBusy && item.id !== chatIdentity} className={`catch-history-item ${item.id === chatIdentity && activeView === 'chat' ? 'is-current' : ''}`} onClick={() => { item.id === chatIdentity ? setActiveView('chat') : selectConversation(item); closeMobileSidebar() }} title={item.title}><MessageSquare size={14}/><span>{item.title}</span></button>) : <p className="catch-history-empty">{chatSearch ? 'No matching conversations.' : 'Start chatting to see conversations here.'}</p>}
@@ -973,14 +1014,26 @@ function App() {
         <div className="catch-chat-contents">
       <section className="catch-ai-chat" aria-labelledby="catch-ai-chat-heading">
         <div className="catch-ai-chat-header">
-          <div><div className="section-eyebrow">YOUR PERSONAL CODE DEBUGGER</div><h2 id="catch-ai-chat-heading"><Sparkles size={19}/> KODE AI</h2><p>Ask anything about your code and test failures. Powered by your installed Ollama model. No automatic code edits.</p></div>
+          <div><div className="section-eyebrow">YOUR PERSONAL CODE DEBUGGER</div><h2 id="catch-ai-chat-heading"><Sparkles size={19}/> KODE AI</h2><p>Ask anything. Your project is consulted automatically, and generated Python code is checked in Docker before KODE replies. Your files stay unchanged.</p></div>
           <span className={`catch-ai-status ${chatStatus}`}>{chatStatus === 'ready' ? '● Model detected' : chatStatus === 'checking' ? 'Checking model…' : '○ AI Offline'}</span>
         </div>
+        <div className="kode-chat-projectbar" aria-label="Current project">
+          <div className="kode-chat-projectpick"><FolderOpen size={17}/><select aria-label="Active project" value={selectedId} disabled={uploading || chatBusy || loadingProject} onChange={event => void openProject(event.target.value, projects)}><option value="">General chat · No project</option>{projects.map(project => <option key={project.project_id} value={project.project_id}>{project.name}</option>)}</select></div>
+          <label className={`kode-chat-import ${uploading ? 'is-busy' : ''}`}><UploadCloud size={16}/>{uploading ? 'Importing…' : 'Import project'}<input type="file" accept=".zip,.py" multiple disabled={uploading || managing} onChange={event => { const chosen = Array.from(event.target.files || []); event.target.value = ''; if (chosen.length) void uploadFiles(chosen) }}/></label>
+          <button type="button" className="kode-chat-editor-toggle" aria-expanded={showEditor} onClick={() => setShowEditor(value => !value)} disabled={!selectedId}><FileCode2 size={16}/>{showEditor ? 'Hide files' : 'View files'}</button>
+        </div>
+        {selectedId && <p className="kode-chat-context" role="status">{projectContextNotice || 'Project-aware answers · relevant source files are searched automatically.'}</p>}
+        {error && <p className="kode-chat-upload-error" role="alert">{error}</p>}
+        {showEditor && selectedId && <div className="kode-chat-editor-panel"><KodeStudio projects={projects} selectedId={selectedId} model={aiModel} aiReady={chatStatus === 'ready'} onImport={files => uploadFiles(files)} importing={uploading}/></div>}
         <div className="catch-ai-model-picker"><label htmlFor="catch-ai-model">Coding model <span>· Installed locally</span></label><select id="catch-ai-model" className="text-input" value={aiModel} disabled={chatBusy || installedModels.length === 0} onChange={event => { if (!chatBusy) setAiModel(event.target.value) }}>{installedModels.length ? installedModels.map(model => <option key={model} value={model}>{model.startsWith('qwen3-coder:') ? `Qwen · ${model}` : model.startsWith("gpt-oss:") ? `GPT-OSS · ${model}` : model}</option>) : <option value={aiModel}>{aiModel}</option>}</select></div>
         {chatContext && <div className="catch-ai-linked"><FileCode2 size={16}/> Discussing {chatContext.testNodeid || 'failed tests'} · Run {chatContext.jobId.slice(0, 8)} · Follow-up questions use the same failure context.</div>}
         {chatStatus !== 'ready' && <div className="catch-ai-notice">{chatStatus === 'checking' ? 'Checking your local Ollama installation…' : 'Start Ollama and install a supported model, then reconnect.'} <button type="button" className="btn btn-quiet" onClick={() => void refreshAI()}>Reconnect</button></div>}
         <div className="catch-ai-messages" role="log" aria-label="Conversation" ref={chatScrollRef} onScroll={onChatScroll} aria-live="polite" aria-relevant="additions text">
-          {chatMessages.length === 0 && <div className="catch-ai-welcome">What can I help you build, test, or debug today?</div>}
+          {chatMessages.length === 0 && <div className="catch-ai-welcome"><h2>What can I help you build today?</h2><p className="kode-chat-welcome-note">Write code, understand an error, or ask about your project. Imported files stay unchanged unless you approve an edit.</p><div className="kode-chat-examples" aria-label="Example prompts">{[
+            { label: 'Write Python', prompt: 'Write a Python function that removes duplicates from a list while preserving order. Include example inputs and outputs.' },
+            { label: 'Debug an error', prompt: 'Help me debug a Python traceback. Explain the root cause and the smallest safe fix. I will paste the traceback next.' },
+            { label: 'Explain code', prompt: 'Explain how this code works, what it returns, and any important edge cases. I will paste the code next.' },
+          ].map(example => <button key={example.label} type="button" disabled={chatBusy || chatStatus !== 'ready'} onClick={() => { setChatInput(example.prompt); chatComposerRef.current?.focus() }}>{example.label}<ArrowRight size={14} aria-hidden="true"/></button>)}</div></div>}
           {chatMessages.map((item, index) => <div key={index} className={`catch-ai-bubble ${item.role}`}><strong>{item.role === 'user' ? 'You' : 'KODE AI'}</strong><div className="catch-ai-reply">{item.role === 'assistant' ? <RichMessage content={item.content}/> : <span className="catch-user-text">{item.content}</span>}</div>{item.role === 'assistant' && <button type="button" className="catch-copy-message" aria-label="Copy assistant response" title="Copy response" onClick={() => void navigator.clipboard.writeText(item.content)}><Copy size={14}/> Copy</button>}</div>)}
           {chatBusy && <div className="catch-ai-bubble assistant is-thinking" role="status"><strong>KODE AI</strong>{chatStreamingText ? <><div className="catch-ai-reply"><RichMessage content={chatStreamingText}/></div><span className="catch-streaming-status"><LoaderCircle size={13} className="spin"/> Responding...</span></> : <div className="catch-thinking-indicator"><LoaderCircle size={18} className="spin"/><span>{chatQueueStatus || 'Preparing response...'}</span><span className="catch-thinking-dots" aria-hidden="true"><i/><i/><i/></span></div>}</div>}
           {chatBusy && chatQueueStatus !== '' && chatQueueStatus !== 'Submitting…' && <div className="catch-ai-toolbar"><button type="button" className="btn btn-quiet" onClick={() => void cancelChat()}><Square size={14}/> Cancel AI task</button></div>}
@@ -999,7 +1052,11 @@ function App() {
 
         </div>
       </main>}
-      {activeView === 'settings' && <main className="catch-settings-page"><div className="catch-settings-card"><h1>Settings</h1><p>All AI conversations use your local Ollama service. Your test execution remains Docker-isolated.</p><h2>Installed coding model</h2><p>{chatStatus === 'ready' ? aiModel : 'No supported local model detected.'}</p><button type="button" className="btn btn-quiet" onClick={() => void refreshAI()}><RefreshCw size={16}/> Reconnect Ollama</button><ModelHub activeModel={aiModel} chatBusy={chatBusy} onActivate={setAiModel} onInstalled={refreshAI} /><h2>Conversation privacy</h2><p>Recent chat entries are kept in memory during this browser session, not stored in the server or synced to another device. Reloading clears this list.</p><button type="button" className="btn btn-quiet" disabled={chatBusy} onClick={() => { setRecentChats([]); setChatMessages([]); setChatContext(null); setChatRetry(null); setChatInput(''); setChatError(''); setPendingFailure('') }}>Clear chat history</button></div></main>}
+
+      {activeView === 'settings' && <main className="catch-settings-page"><div className="catch-settings-card"><h1>Settings</h1><p>AI conversations run through your local Ollama service. Project tests use isolated execution environments.</p>
+        <section className="kode-settings-group" aria-labelledby="kode-model-heading"><h2 id="kode-model-heading">Local coding model</h2><p>{chatStatus === 'ready' ? aiModel : 'No supported local model detected.'}</p><button type="button" className="btn btn-quiet" onClick={() => void refreshAI()}><RefreshCw size={16}/> Reconnect Ollama</button><ModelHub activeModel={aiModel} chatBusy={chatBusy} onActivate={setAiModel} onInstalled={refreshAI}/></section>
+        <section className="kode-settings-group" aria-labelledby="kode-privacy-heading"><h2 id="kode-privacy-heading">Conversation privacy</h2><p>Chat history is saved in this browser, not synced automatically. Clearing it removes this browser's local KODE conversation history.</p><button type="button" className="btn btn-danger" disabled={chatBusy} onClick={() => { setRecentChats([]); setChatMessages([]); setChatContext(null); setChatRetry(null); setChatInput(''); setChatError(''); setPendingFailure('') }}>Clear chat history</button></section>
+      </div></main>}
       {activeView === 'catch' && <main className="workspace catch-workspace">
         {error && <div className="catch-workspace-alert" role="alert"><AlertCircle size={16}/>{error}</div>}
         {notice && <div className="catch-workspace-notice" role="status"><CheckCircle2 size={16}/>{notice}</div>}

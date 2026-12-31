@@ -11,7 +11,6 @@ import json
 import os
 import re
 import shutil
-import tempfile
 import threading
 import time
 import zipfile
@@ -24,7 +23,14 @@ from uuid import uuid4
 from xml.etree import ElementTree as ET
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    Response,
+    StreamingResponse,
+)
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from catch.intelligence.provider import OllamaProvider, ProviderError
@@ -36,13 +42,19 @@ from catch.runtime.models import ExecutionBudget
 from catch.scope.coverage import run_coverage
 from catch.testing.multilanguage import detect_frameworks, run_framework
 from catch.testing.pytest_adapter import run_pytest
+from catch.web.auto_verify_api import router as auto_verify_router
 from catch.web.queue_api import router as queue_router
 from catch.web.queue_chat_api import router as chat_queue_router
+from catch.web.research_api import router as research_router
 from catch.web.security import LocalBrowserGuard
+from catch.web.workspace_api import router as workspace_router
 
 app = FastAPI(title="CATCH Web V2", version="0.7.0")
 app.include_router(queue_router)
 app.include_router(chat_queue_router)
+app.include_router(research_router)
+app.include_router(workspace_router)
+app.include_router(auto_verify_router)
 app.add_middleware(LocalBrowserGuard)
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_EXTRACTED = 100 * 1024 * 1024
@@ -50,7 +62,9 @@ MAX_FILES = 3000
 MAX_FILE = 20 * 1024 * 1024
 MAX_PROJECTS = 20
 MAX_JOBS = 100
-WORKSPACE = Path(tempfile.gettempdir()) / "catch-web-v2"
+WORKSPACE = Path(
+    os.environ.get("KODE_DATA_DIR", Path.home() / ".kode" / "data")
+).expanduser()
 PROJECTS_DIR = WORKSPACE / "projects"
 JOBS_DIR = WORKSPACE / "jobs"
 PROJECTS: dict[str, dict[str, Any]] = {}
@@ -404,7 +418,7 @@ def startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "catch-web-v2"}
+    return {"status": "ok", "service": "kode"}
 
 
 @app.get("/multilanguage", response_class=HTMLResponse)
@@ -1422,9 +1436,11 @@ def delete_project(project_id: str) -> dict[str, Any]:
 def verify_tree(source: Path) -> None:
     total = 0
     count = 0
+    if source.is_symlink() or (hasattr(source, "is_junction") and source.is_junction()):
+        raise ValueError("Project source is a link.")
     for path in source.rglob("*"):
-        if path.is_symlink():
-            raise ValueError("Project contains a symbolic link.")
+        if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+            raise ValueError("Project contains a symbolic link or junction.")
         if path.is_file():
             count += 1
             size = path.stat().st_size
@@ -1485,6 +1501,8 @@ def safe_relative_file(raw: str) -> Path:
     """Validate URL and uploaded file paths on Windows and POSIX."""
     if not raw or "\\" in raw or "\x00" in raw:
         raise ValueError("Invalid file path.")
+    if any(part in ("", ".", "..") for part in raw.split("/")):
+        raise ValueError("Unsafe file path.")
     posix = PurePosixPath(raw)
     reserved = {
         "CON",
@@ -1926,3 +1944,35 @@ def download_csv_report(job_id: str) -> Response:
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="catch-pytest.csv"'},
     )
+
+
+# Serve the production UI without mounting StaticFiles on "/". A catch-all
+# mount also intercepts unknown /api requests and incorrectly returns 405 for
+# methods such as DELETE, hiding the normal FastAPI 404 response.
+_UI_DIRS = (
+    Path(__file__).parent / "ui_dist",
+    Path(__file__).resolve().parents[3] / "frontend" / "dist",
+)
+_ui_dir = next((path for path in _UI_DIRS if (path / "index.html").is_file()), None)
+if _ui_dir is not None:
+    _assets_dir = _ui_dir / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=_assets_dir), name="kode-assets")
+
+    @app.get("/", include_in_schema=False)
+    def kode_frontend() -> FileResponse:
+        return FileResponse(cast(Path, _ui_dir) / "index.html")
+
+    @app.get("/favicon.svg", include_in_schema=False)
+    def kode_favicon() -> FileResponse:
+        icon = cast(Path, _ui_dir) / "favicon.svg"
+        if not icon.is_file():
+            raise HTTPException(404, "Icon not found.")
+        return FileResponse(icon, media_type="image/svg+xml")
+
+    @app.get("/icons.svg", include_in_schema=False)
+    def kode_icons() -> FileResponse:
+        icon = cast(Path, _ui_dir) / "icons.svg"
+        if not icon.is_file():
+            raise HTTPException(404, "Icon not found.")
+        return FileResponse(icon, media_type="image/svg+xml")

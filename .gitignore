@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Bundled KODE web assets are produced by tools/prepare_kode_release.py
+src/catch/web/ui_dist/

@@ -790,3 +790,93 @@ html, body, #root { width: 100%; height: 100%; min-height: 0; overflow: hidden; 
     padding: 0; margin: 0; border: 0; background: #0009; cursor: pointer;
   }
 }
+
+/* KODE unified AI: project management, import, and editor live in chat. */
+.kode-chat-projectbar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:6px 0 8px;flex:0 0 auto}
+.kode-chat-projectpick{display:flex;align-items:center;gap:8px;min-width:160px;flex:1;background:#1b1b1b;border:1px solid #353535;border-radius:10px;padding:8px 12px;color:#facc15}
+.kode-chat-projectpick select{min-width:0;max-width:100%;width:100%;background:transparent;border:0;color:#f2f2f2;outline-offset:4px;font:inherit;font-size:12px}
+.kode-chat-projectpick select option{background:#191919;color:#fff}
+.kode-chat-import,.kode-chat-editor-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.kode-chat-import{background:#facc15;color:#161616;border:1px solid #facc15}
+.kode-chat-import input{display:none}
+.kode-chat-import.is-busy{opacity:.6;pointer-events:none}
+.kode-chat-editor-toggle{background:#242424;color:#eee;border:1px solid #454545}
+.kode-chat-editor-toggle:disabled{opacity:.4;cursor:not-allowed}
+.kode-chat-context{margin:0 0 8px;color:#a8bca9;font-size:11px;flex:0 0 auto}
+.kode-chat-upload-error{color:#fca5a5;font-size:12px;flex:0 0 auto}
+.kode-chat-editor-panel{flex:0 0 auto;max-height:min(58vh,660px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid #393939;border-radius:12px;margin-bottom:12px;padding:0 16px;background:#111;scrollbar-gutter:stable}
+.catch-unified .catch-ai-chat{overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+.catch-unified .catch-ai-messages{min-height:180px;flex-basis:220px}
+@media(max-width:700px){.kode-chat-projectbar{align-items:stretch}.kode-chat-projectpick{flex-basis:100%}.kode-chat-import,.kode-chat-editor-toggle{flex:1}.kode-chat-editor-panel{padding:0 8px;max-height:55vh}}
+
+/* KODE unified chat release: reliable scroll containment at 100% zoom. */
+.catch-app.catch-unified {height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.catch-unified .catch-main {height:auto;min-height:0;overflow:hidden}
+.catch-unified .catch-chat-page {min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain}
+.catch-unified .catch-chat-contents {height:100%;min-height:0;min-width:0}
+.catch-unified .catch-ai-chat {min-height:0;height:100%;overflow:visible;min-width:0}
+.catch-unified .catch-ai-messages {min-height:100px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-right:8px}
+.catch-unified .catch-ai-compose {position:relative;bottom:auto;flex-shrink:0;margin-bottom:7px}
+.catch-unified .kode-chat-editor-panel {max-height:min(52dvh,580px);overflow:auto;scrollbar-gutter:stable}
+.catch-unified .catch-ai-status {white-space:nowrap}
+.catch-unified .kode-chat-welcome-note {font-size:12px;font-weight:400;line-height:1.7;letter-spacing:0;color:#aaa;max-width:510px;margin:12px auto 0}
+.catch-unified .catch-ai-compose button {background:#facc15;color:#171717;border-color:#facc15}
+.catch-unified .catch-ai-compose button:hover:not(:disabled) {background:#ffe078}
+.catch-unified .catch-ai-compose:focus-within {border-color:#b5982d;box-shadow:0 0 0 1px #facc1526,0 8px 30px #0009}
+.catch-unified .catch-ai-chat-header h2 svg {color:#facc15}
+.catch-unified .kode-chat-context {color:#b7c8bf}
+@media(max-width:700px){
+  .catch-unified .catch-chat-page {padding:9px 9px 4px}
+  .catch-unified .catch-ai-messages {min-height:85px}
+  .catch-unified .catch-ai-chat-header {gap:8px}
+  .catch-unified .catch-ai-compose .text-input {min-width:0;padding:10px}
+  .catch-unified .kode-chat-editor-panel {max-height:47dvh}
+}
+@media(max-height:650px){
+  .catch-unified .catch-ai-chat-header {margin:4px 0 5px}
+  .catch-unified .catch-ai-model-picker {margin:6px 0}
+  .catch-unified .catch-ai-messages {min-height:72px}
+}
+
+/* KODE v1 UI polish: scoped, additive rules; no backend or workflow changes. */
+.catch-unified .catch-ai-welcome { flex-direction:column; align-items:center; gap:0; padding:26px 16px; width:100%; }
+.catch-unified .catch-ai-welcome h2 { margin:0; font:inherit; color:inherit; }
+.catch-unified .catch-ai-welcome .kode-chat-welcome-note { max-width:470px; font-size:13px; font-weight:400; letter-spacing:normal; line-height:1.65; color:#adadad; margin:12px 0 20px; }
+.kode-chat-examples { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:9px; width:100%; }
+.kode-chat-examples button { display:inline-flex; align-items:center; justify-content:space-between; gap:16px; min-height:39px; padding:10px 13px; border:1px solid #383838; border-radius:10px; background:#1b1b1b; color:#eaeaea; font:500 12px/1.35 'DM Sans','Segoe UI',sans-serif; letter-spacing:normal; cursor:pointer; }
+.kode-chat-examples button:not(:disabled):hover { border-color:#dbb74d; background:#262219; color:#ffe08a; }
+.kode-chat-examples button:disabled { opacity:.55; cursor:not-allowed; }
+.kode-chat-examples button:focus-visible, .framework-options-details summary:focus-visible, .framework-session-options summary:focus-visible { outline:2px solid #f6cf55; outline-offset:3px; }
+.catch-unified .catch-settings-page { padding:clamp(22px,5vw,48px) clamp(12px,3vw,24px); }
+.catch-unified .catch-settings-card { max-width:750px; width:100%; padding:clamp(20px,4vw,32px); }
+.catch-unified .catch-settings-card h1 { margin:0 0 8px; }
+.catch-unified .catch-settings-card p { font-size:14px; line-height:1.65; overflow-wrap:anywhere; }
+.catch-unified .kode-settings-group { border-top:1px solid #333; padding-top:20px; margin-top:24px; min-width:0; }
+.catch-unified .kode-settings-group h2 { font-size:16px; margin:0 0 8px; color:#f1f1f1; }
+.catch-unified .kode-settings-group .btn-danger { margin-top:8px; }
+.framework-steps { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:-7px 0 17px; color:#d3d3d3; font-size:12px; font-weight:650; }
+.framework-steps svg { color:#8d8d8d; }
+.framework-session-options { margin:0 0 15px; color:#aaa; }
+.framework-session-options>summary { display:inline-flex; align-items:center; gap:8px; padding:6px 2px; cursor:pointer; font-size:12px; }
+.framework-session-options[open]>.framework-session-actions { margin-top:10px; }
+.framework-options-details { border-top:1px solid #383838; padding-top:14px; margin-top:18px; }
+.framework-options-details>summary { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; font-weight:650; color:#e4e4e4; }
+.framework-options-details[open]>summary svg, .framework-session-options[open]>summary svg { transform:rotate(180deg); }
+.framework-run-summary { border:1px solid #363636; background:#1c1c1c; border-radius:10px; padding:13px 14px; font-size:13px; line-height:1.65; color:#ddd; margin:0; overflow-wrap:anywhere; }
+.framework-run-setup { min-width:0; }
+.catch-unified .catch-ai-reply, .catch-unified .rich-markdown, .rich-code-block { min-width:0; max-width:100%; }
+.rich-code-header { min-width:0; }
+.rich-code-header span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.rich-code-header button { flex-shrink:0; min-height:32px; }
+.rich-markdown .rich-code-pre { max-width:100%; overscroll-behavior-x:contain; }
+@media (max-width:650px) {
+  .kode-chat-examples { flex-direction:column; align-items:stretch; max-width:310px; }
+  .kode-chat-examples button { width:100%; }
+  .catch-unified .catch-ai-welcome { padding:18px 8px; }
+  .catch-unified .catch-settings-card { padding:20px 16px; }
+  .framework-steps { gap:6px; font-size:11px; }
+  .framework-grid { grid-template-columns:minmax(0,1fr); }
+  .framework-panel,.framework-status { min-width:0; }
+  .framework-runbar { flex-direction:column; align-items:stretch; }
+  .framework-run { width:100%; white-space:normal; }
+}
