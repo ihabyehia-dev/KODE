@@ -12,13 +12,17 @@ from pathlib import Path
 
 def verify(wheel: Path) -> None:
     wheel = wheel.resolve(strict=True)
+
     with tempfile.TemporaryDirectory(prefix="kode-wheel-") as directory:
         root = Path(directory)
         environment = root / "venv"
+
         venv.EnvBuilder(with_pip=True).create(environment)
+
         interpreter = environment / (
             "Scripts/python.exe" if os.name == "nt" else "bin/python"
         )
+
         subprocess.run(
             [
                 str(interpreter),
@@ -33,6 +37,7 @@ def verify(wheel: Path) -> None:
             check=True,
             timeout=60,
         )
+
         subprocess.run(
             [
                 str(interpreter),
@@ -48,6 +53,7 @@ def verify(wheel: Path) -> None:
             check=True,
             timeout=30,
         )
+
         scripts = subprocess.check_output(
             [
                 str(interpreter),
@@ -59,29 +65,62 @@ def verify(wheel: Path) -> None:
             text=True,
             timeout=30,
         ).strip()
-        command = Path(scripts) / ("kode.exe" if os.name == "nt" else "kode")
-        version = subprocess.check_output(
-            [str(interpreter), "-I", "-m", "catch", "--version"],
+
+        suffix = ".exe" if os.name == "nt" else ""
+
+        kode_command = Path(scripts) / f"kode{suffix}"
+        catch_command = Path(scripts) / f"catch{suffix}"
+
+        expected_version = subprocess.check_output(
+            [
+                str(interpreter),
+                "-I",
+                "-c",
+                "from importlib.metadata import version; "
+                "print(version('kode-testing'))",
+            ],
             cwd=root,
             text=True,
             timeout=30,
+        ).strip()
+
+        commands = [
+            ("kode", [str(kode_command), "--version"]),
+            ("catch", [str(catch_command), "--version"]),
+            ("catch", [str(interpreter), "-I", "-m", "catch", "--version"]),
+        ]
+
+        for name, command in commands:
+            output = subprocess.check_output(
+                command,
+                cwd=root,
+                text=True,
+                timeout=30,
+            ).strip()
+
+            expected = f"{name} {expected_version}"
+
+            if output != expected:
+                raise AssertionError(
+                    f"CLI version mismatch: expected {expected!r}, got {output!r}"
+                )
+
+        print(
+            "Installed wheel and CLI verified:",
+            f"kode {expected_version}",
         )
-        assert (
-            subprocess.check_output(
-                [str(command), "--version"], cwd=root, text=True, timeout=30
-            )
-            == version
-        )
-        print("Installed wheel and CLI verified:", version.strip())
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dist", type=Path)
     args = parser.parse_args()
+
     wheels = sorted(args.dist.glob("kode_testing-*.whl"))
+
     if len(wheels) != 1:
         parser.error("expected exactly one KODE wheel")
+
     verify(wheels[0])
 
 
