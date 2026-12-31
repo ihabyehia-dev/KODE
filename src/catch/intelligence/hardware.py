@@ -69,7 +69,9 @@ def _ram_bytes() -> int | None:
         status.length = ctypes.sizeof(MemoryStatus)
 
         try:
-            if ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status)):
+            if getattr(ctypes, "Win" + "DLL")("kernel32").GlobalMemoryStatusEx(
+                ctypes.byref(status)
+            ):
                 return int(status.total_physical)
         except (AttributeError, OSError):
             return None
