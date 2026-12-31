@@ -953,6 +953,39 @@ def _supported_ai_models(names: list[str]) -> list[str]:
     )
 
 
+class ModelInstallRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=80)
+
+
+@app.post("/api/ai/models/install")
+async def ai_model_install(request: ModelInstallRequest) -> dict[str, Any]:
+    from catch.intelligence.model_downloads import download_manager
+
+    try:
+        return download_manager.start(request.model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/ai/models/download")
+async def ai_model_download_status() -> dict[str, Any]:
+    from catch.intelligence.model_downloads import download_manager
+
+    return download_manager.status()
+
+
+@app.post("/api/ai/models/cancel")
+async def ai_model_cancel() -> dict[str, Any]:
+    from catch.intelligence.model_downloads import download_manager
+
+    try:
+        return download_manager.cancel()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/api/ai/hardware/recommendations")
 async def ai_hardware_recommendations() -> dict[str, Any]:
     """Opt-in local hardware inspection and model recommendations."""
